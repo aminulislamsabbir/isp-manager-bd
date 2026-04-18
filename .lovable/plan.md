@@ -1,21 +1,55 @@
 
-Pricing card buttons এ কোনো link/onClick নেই — তাই click করলে কিছু হয় না। Hero এর CTA গুলোও `#pricing`/`#how` এ scroll করে, signup এ যায় না।
+User mobile installable web app চাচ্ছে (PWA) — Capacitor পরে। Lovable preview iframe এ SW issues আছে, তাই production-only setup করব এবং user কে clearly বলব preview তে install prompt কাজ করবে না, শুধু published URL এ কাজ করবে।
 
-## Fix Plan
+## PWA Setup Plan
 
-### 1. `Pricing.tsx` — CTA buttons কে signup এ link করব
-- Plan type এ `ctaHref` field add করব
-- STARTER → `/signup`
-- PRO → `/signup`
-- BUSINESS → `/signup` (পরে চাইলে contact এ পরিবর্তন করা যাবে)
-- Button কে `asChild` দিয়ে React Router `<Link to={...}>` এ wrap করব
+### 1. Dependencies
+- Install `vite-plugin-pwa` (dev dependency)
 
-### 2. `Hero.tsx` — Primary CTA "১৪ দিন ফ্রি শুরু করুন" → `/signup` এ পাঠাব
-- "কীভাবে কাজ করে দেখুন" secondary button টা `#how` anchor থাকবে (same page scroll)
+### 2. Vite config (`vite.config.ts`)
+- VitePWA plugin add করব:
+  - `registerType: "autoUpdate"`
+  - `devOptions: { enabled: false }` — preview তে SW off
+  - `workbox.navigateFallbackDenylist: [/^\/~oauth/]`
+  - Manifest:
+    - `name`: "ISP Manager BD"
+    - `short_name`: "ISP Manager"
+    - `description`: Bangla tagline
+    - `theme_color`: `#0B2545` (navy)
+    - `background_color`: `#ffffff`
+    - `display: "standalone"`
+    - `start_url: "/"`, `scope: "/"`
+    - `lang: "bn"`
+    - `icons`: 192, 512, maskable 512 → `/icon-192.png`, `/icon-512.png`, `/icon-512-maskable.png`
 
-### 3. `FinalCTA.tsx` — Primary CTA → `/signup`, secondary → `/login`
-- বর্তমানে `#pricing` / `#how` এ যাচ্ছে, এটা update করব
+### 3. Icons (`public/`)
+- Generate 3 PNG icons via script (navy bg + gold "IM" text):
+  - `public/icon-192.png` (192x192)
+  - `public/icon-512.png` (512x512)
+  - `public/icon-512-maskable.png` (512x512, safe-zone padding)
+- Use ImageMagick (via nix) to generate from SVG
+
+### 4. Entry point (`src/main.tsx`)
+- Add iframe + preview host guard: unregister any existing SW when in `id-preview--*` / `lovableproject.com` / iframe
+- Production builds auto-register via `virtual:pwa-register/react` (handled by plugin's `registerType: autoUpdate`)
+
+### 5. `index.html` updates
+- `<meta name="theme-color" content="#0B2545">`
+- `<link rel="apple-touch-icon" href="/icon-192.png">`
+- `<meta name="apple-mobile-web-app-capable" content="yes">`
+- `<meta name="apple-mobile-web-app-status-bar-style" content="default">`
+- `<meta name="apple-mobile-web-app-title" content="ISP Manager">`
+
+### 6. Install prompt UX (optional, lightweight)
+- New component `src/components/InstallPWAButton.tsx`:
+  - Listens for `beforeinstallprompt` event, stores deferred prompt
+  - Shows a small "অ্যাপ ইনস্টল করুন" button (gold) only when prompt available
+  - On click → `prompt.prompt()`
+- Mount in `Navbar.tsx` (desktop + mobile sheet) — only renders if installable
 
 ### Files
-- Updated: `src/components/landing/Pricing.tsx`, `src/components/landing/Hero.tsx`, `src/components/landing/FinalCTA.tsx`
-- All use `Link` from `react-router-dom` with `Button asChild` pattern
+- New: `public/icon-192.png`, `public/icon-512.png`, `public/icon-512-maskable.png`, `src/components/InstallPWAButton.tsx`
+- Updated: `vite.config.ts`, `src/main.tsx`, `index.html`, `src/components/landing/Navbar.tsx`, `package.json`
+
+### ⚠️ Important note for user
+PWA features (install prompt, offline, home screen icon) **শুধু published URL এ কাজ করবে** (`https://isp-manager-bd.lovable.app`), Lovable editor preview তে কাজ করবে না। Implement করার পর Publish/Update click করতে হবে এবং mobile browser এ published link খুলে install করতে হবে।

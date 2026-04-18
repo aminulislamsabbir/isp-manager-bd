@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 
 const schema = z.object({
   email: z.string().trim().email("সঠিক ইমেইল দিন").max(255),
-  password: z.string().min(6, "পাসওয়ার্ড কমপক্ষে ৬ অক্ষর").max(72),
+  password: z.string().min(1, "পাসওয়ার্ড দিন").max(72),
 });
 
 const Login = () => {
@@ -34,7 +34,10 @@ const Login = () => {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword(parsed.data);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: parsed.data.email,
+      password: parsed.data.password,
+    });
     setLoading(false);
     if (error) {
       toast({ title: "লগইন ব্যর্থ", description: error.message, variant: "destructive" });

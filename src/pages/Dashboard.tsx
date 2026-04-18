@@ -29,7 +29,7 @@ const Dashboard = () => {
           <h1 className="text-2xl font-bold">
             ড্যাশবোর্ড <span className="text-gold">— ISP Manager BD</span>
           </h1>
-          <Button onClick={handleLogout} variant="outline" className="border-white/20 text-white hover:bg-white/10">
+          <Button onClick={handleLogout} variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
             লগআউট
           </Button>
         </div>

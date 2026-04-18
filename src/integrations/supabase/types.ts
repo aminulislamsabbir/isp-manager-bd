@@ -16,6 +16,8 @@ export type Database = {
     Tables: {
       complaints: {
         Row: {
+          area_name: string | null
+          building_name: string | null
           category: string
           created_at: string
           customer_name: string
@@ -29,6 +31,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          area_name?: string | null
+          building_name?: string | null
           category: string
           created_at?: string
           customer_name: string
@@ -42,6 +46,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          area_name?: string | null
+          building_name?: string | null
           category?: string
           created_at?: string
           customer_name?: string

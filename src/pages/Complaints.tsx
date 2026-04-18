@@ -17,6 +17,8 @@ type Complaint = {
   image_url: string | null;
   status: string;
   created_at: string;
+  area_name: string | null;
+  building_name: string | null;
 };
 
 const statusLabels: Record<string, string> = {
@@ -232,13 +234,22 @@ const Complaints = () => {
                         <span style={{ color: ss.text }}>{statusLabels[c.status] || c.status}</span>
                       </span>
                     </div>
-                    <a
-                      href={`tel:${c.phone}`}
-                      className="inline-flex items-center gap-1.5 text-sm font-num font-medium hover:underline"
-                      style={{ color: "#0B2545" }}
-                    >
-                      <Phone className="h-4 w-4" /> {c.phone}
-                    </a>
+                    <div className="flex flex-col items-end gap-1">
+                      <a
+                        href={`tel:${c.phone}`}
+                        className="inline-flex items-center gap-1.5 text-sm font-num font-medium hover:underline"
+                        style={{ color: "#0B2545" }}
+                      >
+                        <Phone className="h-4 w-4" /> {c.phone}
+                      </a>
+                      {(c.area_name || c.building_name) && (
+                        <div className="text-[13px]" style={{ color: "#64748B" }}>
+                          📍 {c.area_name}
+                          {c.area_name && c.building_name ? " • " : ""}
+                          {c.building_name}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Middle */}

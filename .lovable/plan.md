@@ -1,53 +1,64 @@
 
-Error: "new row violates row-level security policy for table complaints" on submit.
+User wants a complete dashboard redesign. Plan is clear from the spec. Let me outline concise execution.
 
-Looking at RLS: `Anyone can submit a complaint` INSERT policy has `WITH CHECK true` for `{public}` role. That should allow anonymous inserts. But anon role may not be in `{public}` grants properly, OR the issue is that policy targets `public` (the Postgres role group) but anon needs explicit grant.
+## Dashboard Redesign Plan
 
-Actually `{public}` role in Postgres includes anon and authenticated. So policy is correct. The likely issue: the `complaints` table requires `isp_owner_id` (NOT NULL) and `ticket_number` (NOT NULL). Looking at ComplaintForm.tsx insert — it sets `isp_owner_id: isp.owner_id` from the `isp_settings` lookup. That should work.
+### Files to modify
+1. **`src/pages/Dashboard.tsx`** — Complete rewrite with new layout
+2. **`src/components/dashboard/ComplaintLinkCard.tsx`** — Restyle to match new design (white card, icon header, divider, buttons layout, info note box)
+3. **New: `src/components/dashboard/StatusBanner.tsx`** — Phase 1 gradient banner with stats pills
+4. **New: `src/components/dashboard/RecentComplaints.tsx`** — Right-column recent tickets list with empty state
+5. **New: `src/components/dashboard/ComingSoonCards.tsx`** — 3 dashed cards for Phase 2/3 features
 
-Wait — let me check the form code again. It does `.select("owner_id, business_name")` from isp_settings, then inserts with `isp_owner_id: isp.owner_id`. That sets the value, so NOT NULL is fine.
+### Layout structure
+```
+[Navbar — keep, polish]
+[Light gray bg, max-w-1100, p-6]
+  ├─ Header row: title + subtitle | bangla date
+  ├─ Phase 1 gradient banner (navy→blue, gold badge, 2 stat pills)
+  ├─ Grid 55/45:
+  │   ├─ Left: ComplaintLinkCard (restyled)
+  │   └─ Right: RecentComplaints
+  └─ "পরবর্তী ফিচারসমূহ" → 3 ComingSoon cards
+```
 
-But RLS WITH CHECK is `true` so any insert should pass... unless the anon role doesn't have INSERT grant on the table. By default in Supabase, GRANT INSERT to anon is needed alongside RLS policy. The migration may have created RLS policy but not granted table privileges to anon.
+### Data fetching (in Dashboard.tsx)
+Single effect after slug load:
+- `complaints` count where `isp_owner_id = user.id` → total
+- Same with `created_at >= today` → today's new
+- Same ordered desc, limit 5 → recent list
+- Open count = status in ('new','in_progress')
 
-Actually Supabase auto-grants anon/authenticated SELECT/INSERT/UPDATE/DELETE on public schema tables by default. So that's usually not the issue.
+Pass as props to banner + recent list. Pass `slug` up from ComplaintLinkCard via callback so dashboard knows when to refetch (not critical — initial load is enough).
 
-Another possibility: the `ticket_number` is NOT NULL with no default — relies on a BEFORE INSERT trigger to populate it. If trigger isn't there or failed, insert fails. But that error would say "null value in column ticket_number", not RLS violation.
+### ComplaintLinkCard restyle (keep all logic)
+- White card, rounded-2xl, border, shadow-sm
+- Header: blue circle with Link2 icon + title + subtitle
+- Inputs unchanged logic, restyled labels
+- Navy full-width "আপডেট করুন" button
+- Divider
+- Shareable link row + copy/share icon buttons
+- Centered QR (160px white box)
+- Two action buttons row: outline download + filled navy copy
+- Bottom info box: light gray rounded with 💡 tip text
 
-So it IS RLS. Most likely cause: anon role lacks INSERT grant, OR the policy `{public}` actually means the public role only, and anon needs to be added. Let me plan to fix by recreating the policy with explicit `TO anon, authenticated` and ensuring grants.
+### RecentComplaints component
+- White card matching left card style
+- Header: orange circle 🎫 icon + title + red "Open: X" badge
+- Empty state: centered 📭 + Bangla text
+- Otherwise: list of 5 rows with phone, category icon+text, status badge, relative time (Bangla "X ঘণ্টা আগে" using simple helper)
+- Footer link button → `/dashboard/complaints`
 
-## Fix Plan
+### ComingSoonCards
+- 3-column grid (md), each: dashed border, opacity-70 white bg, 48px emoji, title, desc, phase pill bottom, "শীঘ্রই আসছে 🔒" top-right badge
 
-### Issue
-Public form submit fails with RLS violation, even though policy says "Anyone can submit a complaint" with `WITH CHECK true`. The `complaint-images` storage bucket may also be missing public INSERT policy for anonymous uploads.
+### Bangla date helper
+Inline: `new Intl.DateTimeFormat('bn-BD', {dateStyle:'long'}).format(new Date())`
 
-### Migration
-1. Drop and recreate `complaints` INSERT policy explicitly targeting `anon, authenticated`:
-   ```sql
-   DROP POLICY "Anyone can submit a complaint" ON public.complaints;
-   CREATE POLICY "Anyone can submit a complaint"
-     ON public.complaints FOR INSERT
-     TO anon, authenticated
-     WITH CHECK (true);
-   ```
-2. Ensure explicit grants:
-   ```sql
-   GRANT INSERT ON public.complaints TO anon, authenticated;
-   GRANT SELECT ON public.isp_settings TO anon, authenticated;
-   ```
-3. Storage policy for `complaint-images` bucket — allow anon INSERT:
-   ```sql
-   CREATE POLICY "Anyone can upload complaint images"
-     ON storage.objects FOR INSERT
-     TO anon, authenticated
-     WITH CHECK (bucket_id = 'complaint-images');
-   CREATE POLICY "Anyone can view complaint images"
-     ON storage.objects FOR SELECT
-     TO anon, authenticated
-     USING (bucket_id = 'complaint-images');
-   ```
+### Bangla relative time helper
+Small util: minutes/hours/days ago in Bangla with Bangla numerals.
 
-### Verify
-After migration, test public form submit (with and without image) from incognito tab on published URL.
+### Color tokens
+Use direct hex from spec where needed (#0B2545 navy, #F39C12 gold, #2E86C1 blue, #F1F5F9 bg) since they match existing brand.
 
-### Files
-- New migration only. No code changes needed.
+No DB changes. No routing changes. Public form untouched.

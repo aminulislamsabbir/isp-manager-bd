@@ -83,8 +83,15 @@ const Complaints = () => {
   }, [user, toast]);
 
   const updateStatus = async (id: string, status: string) => {
+    const prev = items;
+    setItems((curr) => curr.map((c) => (c.id === id ? { ...c, status } : c)));
     const { error } = await supabase.from("complaints").update({ status }).eq("id", id);
-    if (error) toast({ title: "আপডেট করা যায়নি", description: error.message, variant: "destructive" });
+    if (error) {
+      setItems(prev);
+      toast({ title: "আপডেট করা যায়নি", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "✅ স্ট্যাটাস আপডেট হয়েছে" });
+    }
   };
 
   const filtered = filter === "all" ? items : items.filter((i) => i.status === filter);

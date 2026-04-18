@@ -111,7 +111,6 @@ const Navbar = () => {
                   onInstalled={() => setOpen(false)}
                 />
               </div>
-              </div>
             </SheetContent>
           </Sheet>
         </div>

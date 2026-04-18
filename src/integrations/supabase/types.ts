@@ -14,6 +14,75 @@ export type Database = {
   }
   public: {
     Tables: {
+      complaints: {
+        Row: {
+          category: string
+          created_at: string
+          customer_name: string
+          description: string
+          id: string
+          image_url: string | null
+          isp_owner_id: string
+          phone: string
+          status: string
+          ticket_number: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          customer_name: string
+          description: string
+          id?: string
+          image_url?: string | null
+          isp_owner_id: string
+          phone: string
+          status?: string
+          ticket_number: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          customer_name?: string
+          description?: string
+          id?: string
+          image_url?: string | null
+          isp_owner_id?: string
+          phone?: string
+          status?: string
+          ticket_number?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      isp_settings: {
+        Row: {
+          business_name: string
+          created_at: string
+          id: string
+          owner_id: string
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          business_name: string
+          created_at?: string
+          id?: string
+          owner_id: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          business_name?: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string

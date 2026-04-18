@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -55,12 +56,15 @@ const Navbar = () => {
           ))}
         </div>
 
-        <div className="hidden md:block">
+        <div className="hidden md:flex items-center gap-3">
+          <Link to="/login" className="text-sm text-white/80 hover:text-gold transition-colors">
+            লগইন
+          </Link>
           <Button
             asChild
             className="bg-gold text-navy hover:bg-gold/90 font-semibold"
           >
-            <a href="#pricing">Free Trial</a>
+            <Link to="/signup">Free Trial</Link>
           </Button>
         </div>
 
@@ -86,12 +90,19 @@ const Navbar = () => {
                     {l.label}
                   </a>
                 ))}
+                <Link
+                  to="/login"
+                  onClick={() => setOpen(false)}
+                  className="px-3 py-3 rounded-md text-base text-white/90 hover:bg-white/10 hover:text-gold transition-colors"
+                >
+                  লগইন
+                </Link>
                 <Button
                   asChild
                   className="mt-4 bg-gold text-navy hover:bg-gold/90 font-semibold"
                   onClick={() => setOpen(false)}
                 >
-                  <a href="#pricing">Free Trial</a>
+                  <Link to="/signup">Free Trial</Link>
                 </Button>
               </div>
             </SheetContent>

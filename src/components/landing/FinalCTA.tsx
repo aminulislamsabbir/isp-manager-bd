@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
 
 const tags = [
   "⏰ সীমিত স্লট",
@@ -24,7 +25,7 @@ const FinalCTA = () => {
             size="lg"
             className="bg-gold text-navy hover:bg-gold/90 font-semibold text-base h-12 px-7"
           >
-            <a href="#pricing">১৪ দিন ফ্রি শুরু করুন</a>
+            <Link to="/signup">১৪ দিন ফ্রি শুরু করুন</Link>
           </Button>
           <Button
             asChild
@@ -32,7 +33,7 @@ const FinalCTA = () => {
             variant="outline"
             className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white text-base h-12 px-7"
           >
-            <a href="#how">Demo দেখুন</a>
+            <Link to="/login">লগইন করুন</Link>
           </Button>
         </div>
 

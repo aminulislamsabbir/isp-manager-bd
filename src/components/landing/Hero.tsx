@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
 import DashboardMock from "./DashboardMock";
 
 const Hero = () => {
@@ -34,7 +35,7 @@ const Hero = () => {
               size="lg"
               className="bg-gold text-navy hover:bg-gold/90 font-semibold text-base h-12 px-6"
             >
-              <a href="#pricing">১৪ দিন ফ্রি শুরু করুন</a>
+              <Link to="/signup">১৪ দিন ফ্রি শুরু করুন</Link>
             </Button>
             <Button
               asChild

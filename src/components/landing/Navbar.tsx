@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import InstallPWAButton from "@/components/InstallPWAButton";
 
 const links = [
   { href: "#problem", label: "সমস্যা" },
@@ -57,6 +58,7 @@ const Navbar = () => {
         </div>
 
         <div className="hidden md:flex items-center gap-3">
+          <InstallPWAButton />
           <Link to="/login" className="text-sm text-white/80 hover:text-gold transition-colors">
             লগইন
           </Link>
@@ -104,6 +106,10 @@ const Navbar = () => {
                 >
                   <Link to="/signup">Free Trial</Link>
                 </Button>
+                <InstallPWAButton
+                  className="mt-2 w-full"
+                  onInstalled={() => setOpen(false)}
+                />
               </div>
             </SheetContent>
           </Sheet>

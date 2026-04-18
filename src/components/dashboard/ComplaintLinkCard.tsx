@@ -25,10 +25,13 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [slug, setSlug] = useState("");
   const [businessName, setBusinessName] = useState("");
+  const [helpline, setHelpline] = useState("");
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const qrRef = useRef<HTMLDivElement>(null);
+  const posterRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     supabase
@@ -100,14 +103,27 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
     window.open(`https://wa.me/?text=${msg}`, "_blank");
   };
 
-  const downloadQR = () => {
-    const canvas = qrRef.current?.querySelector("canvas");
-    if (!canvas) return;
-    const url = canvas.toDataURL("image/png");
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${savedSlug}-complaint-qr.png`;
-    a.click();
+  const downloadPoster = async () => {
+    if (!posterRef.current) return;
+    setDownloading(true);
+    toast({ title: "ডাউনলোড হচ্ছে..." });
+    try {
+      const canvas = await html2canvas(posterRef.current, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+      });
+      const url = canvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${savedSlug}-complaint-poster.png`;
+      a.click();
+      toast({ title: "✅ পোস্টার ডাউনলোড হয়েছে" });
+    } catch (e: any) {
+      toast({ title: "ডাউনলোড ব্যর্থ", description: e?.message, variant: "destructive" });
+    } finally {
+      setDownloading(false);
+    }
   };
 
   if (loading) {

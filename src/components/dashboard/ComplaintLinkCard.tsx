@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
+import html2canvas from "html2canvas";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,10 +25,13 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [slug, setSlug] = useState("");
   const [businessName, setBusinessName] = useState("");
+  const [helpline, setHelpline] = useState("");
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const qrRef = useRef<HTMLDivElement>(null);
+  const posterRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     supabase
@@ -99,14 +103,27 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
     window.open(`https://wa.me/?text=${msg}`, "_blank");
   };
 
-  const downloadQR = () => {
-    const canvas = qrRef.current?.querySelector("canvas");
-    if (!canvas) return;
-    const url = canvas.toDataURL("image/png");
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${savedSlug}-complaint-qr.png`;
-    a.click();
+  const downloadPoster = async () => {
+    if (!posterRef.current) return;
+    setDownloading(true);
+    toast({ title: "ডাউনলোড হচ্ছে..." });
+    try {
+      const canvas = await html2canvas(posterRef.current, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+      });
+      const url = canvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${savedSlug}-complaint-poster.png`;
+      a.click();
+      toast({ title: "✅ পোস্টার ডাউনলোড হয়েছে" });
+    } catch (e: any) {
+      toast({ title: "ডাউনলোড ব্যর্থ", description: e?.message, variant: "destructive" });
+    } finally {
+      setDownloading(false);
+    }
   };
 
   if (loading) {
@@ -184,9 +201,20 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
               <div ref={qrRef} className="bg-white p-3 rounded-lg border border-border">
                 <QRCodeCanvas value={link} size={160} />
               </div>
+              <div className="w-full">
+                <Label htmlFor="hl" className="text-xs text-muted-foreground">হেল্পলাইন নম্বর (পোস্টারে দেখাবে — ঐচ্ছিক)</Label>
+                <Input
+                  id="hl"
+                  value={helpline}
+                  onChange={(e) => setHelpline(e.target.value)}
+                  placeholder="যেমন: 01XXXXXXXXX"
+                  className="mt-1 font-num"
+                />
+              </div>
               <div className="grid grid-cols-2 gap-2 w-full">
-                <Button variant="outline" onClick={downloadQR}>
-                  <Download className="h-4 w-4 mr-1" /> QR ডাউনলোড
+                <Button variant="outline" onClick={downloadPoster} disabled={downloading}>
+                  {downloading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Download className="h-4 w-4 mr-1" />}
+                  পোস্টার ডাউনলোড
                 </Button>
                 <Button onClick={copyLink} className="bg-navy hover:bg-navy/90 text-white">
                   <Copy className="h-4 w-4 mr-1" /> লিংক কপি
@@ -196,6 +224,69 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
 
             <div className="bg-secondary/60 rounded-lg p-3 text-xs text-muted-foreground leading-relaxed">
               💡 গ্রাহক এই QR scan করলে সরাসরি অভিযোগ ফর্মে যাবে। কোনো লগইন বা SMS লাগবে না।
+            </div>
+          </div>
+
+          {/* Hidden A4 poster for download */}
+          <div style={{ position: "absolute", left: "-9999px", top: 0 }} aria-hidden>
+            <div
+              ref={posterRef}
+              style={{
+                width: "794px",
+                height: "1123px",
+                background: "#ffffff",
+                fontFamily: "'Hind Siliguri', sans-serif",
+                color: "#0B2545",
+                display: "flex",
+                flexDirection: "column",
+              }}
+            >
+              <div style={{ height: "80px", background: "#0B2545", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "26px", fontWeight: 700 }}>
+                ⚡ {businessName} Internet
+              </div>
+
+              <div style={{ flex: 1, padding: "40px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+                <h1 style={{ fontSize: "32px", fontWeight: 800, marginTop: "20px", marginBottom: "8px", color: "#0B2545", lineHeight: 1.3 }}>
+                  ইন্টারনেট সমস্যা হলে<br />এখানে জানান
+                </h1>
+                <div style={{ width: "120px", height: "3px", background: "#F39C12", margin: "16px auto 28px" }} />
+
+                <div style={{ border: "8px solid #0B2545", padding: "12px", borderRadius: "12px", background: "#fff", marginBottom: "24px" }}>
+                  <QRCodeCanvas value={link} size={250} />
+                </div>
+
+                <p style={{ fontSize: "20px", fontWeight: 600, marginBottom: "6px" }}>📱 QR Code scan করুন</p>
+                <p style={{ fontSize: "16px", color: "#475569", marginBottom: "6px" }}>অথবা এই লিংকে যান:</p>
+                <p style={{ fontSize: "18px", fontWeight: 700, color: "#2E86C1", marginBottom: "24px", wordBreak: "break-all" }}>
+                  {link.replace(/^https?:\/\//, "")}
+                </p>
+
+                <div style={{ width: "100%", height: "1px", background: "#E2E8F0", margin: "8px 0 20px" }} />
+
+                <p style={{ fontSize: "20px", fontWeight: 700, marginBottom: "12px", color: "#0B2545" }}>কীভাবে অভিযোগ করবেন:</p>
+                <div style={{ fontSize: "17px", lineHeight: 2, color: "#1e293b", textAlign: "left" }}>
+                  <div>① QR scan করুন</div>
+                  <div>② সমস্যার ধরন বেছে নিন</div>
+                  <div>③ আপনার নাম ও ফোন দিন</div>
+                  <div>④ Submit করুন</div>
+                </div>
+                <p style={{ fontSize: "18px", fontWeight: 600, marginTop: "16px", color: "#16A34A" }}>
+                  আমরা দ্রুত সমাধান করবো ✅
+                </p>
+
+                {helpline.trim() && (
+                  <>
+                    <div style={{ width: "100%", height: "1px", background: "#E2E8F0", margin: "20px 0 12px" }} />
+                    <p style={{ fontSize: "18px", fontWeight: 700, color: "#0B2545" }}>
+                      📞 হেল্পলাইন: <span style={{ fontFamily: "Sora, sans-serif" }}>{helpline}</span>
+                    </p>
+                  </>
+                )}
+              </div>
+
+              <div style={{ height: "50px", background: "#F39C12", color: "#0B2545", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: 700 }}>
+                Powered by ISP Manager BD
+              </div>
             </div>
           </div>
         </>

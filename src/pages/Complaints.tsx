@@ -3,11 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Phone, Loader2, ImageIcon } from "lucide-react";
+import { ArrowLeft, Phone, Loader2, User, Clock } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type Complaint = {
   id: string;
@@ -26,6 +24,32 @@ const statusLabels: Record<string, string> = {
   in_progress: "চলমান",
   resolved: "সমাধান হয়েছে",
 };
+
+const getCategoryStyle = (cat: string) => {
+  const c = cat.toLowerCase();
+  if (c.includes("internet") || c.includes("ইন্টারনেট"))
+    return { bg: "#FEE2E2", text: "#991B1B" };
+  if (c.includes("bill") || c.includes("বিল"))
+    return { bg: "#FEF9C3", text: "#854D0E" };
+  if (c.includes("slow") || c.includes("speed") || c.includes("স্লো"))
+    return { bg: "#DBEAFE", text: "#1E40AF" };
+  if (c.includes("router") || c.includes("রাউটার"))
+    return { bg: "#EDE9FE", text: "#5B21B6" };
+  return { bg: "#F3F4F6", text: "#374151" };
+};
+
+const getStatusStyle = (status: string) => {
+  if (status === "new") return { dot: "#EA580C", text: "#EA580C" };
+  if (status === "in_progress") return { dot: "#2563EB", text: "#2563EB" };
+  return { dot: "#16A34A", text: "#16A34A" };
+};
+
+const FILTERS = [
+  { value: "all", label: "সব" },
+  { value: "new", label: "নতুন" },
+  { value: "in_progress", label: "চলমান" },
+  { value: "resolved", label: "সমাধান হয়েছে" },
+];
 
 const Complaints = () => {
   const navigate = useNavigate();
@@ -95,122 +119,191 @@ const Complaints = () => {
   };
 
   const filtered = filter === "all" ? items : items.filter((i) => i.status === filter);
-  const newCount = items.filter((i) => i.status === "new").length;
+  const openCount = items.filter((i) => i.status === "new" || i.status === "in_progress").length;
 
   if (authLoading || !user) {
-    return <div className="min-h-screen bg-navy text-white flex items-center justify-center">লোড হচ্ছে...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#F1F5F9" }}>
+        লোড হচ্ছে...
+      </div>
+    );
   }
 
   return (
-    <main className="min-h-screen bg-navy text-white px-4 py-8">
-      <div className="container mx-auto max-w-4xl">
-        <div className="flex items-center gap-3 mb-6">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => navigate("/dashboard")}
-            className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"
+    <main className="min-h-screen" style={{ background: "#F1F5F9" }}>
+      <div className="mx-auto max-w-[900px] p-6">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 mb-5 flex-wrap">
+          <div className="flex items-start gap-3">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => navigate("/dashboard")}
+              className="rounded-lg border-border bg-white"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <div>
+              <h1 className="text-[22px] font-bold leading-tight" style={{ color: "#0B2545" }}>
+                অভিযোগ Inbox
+              </h1>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                সব গ্রাহকের অভিযোগ এখানে আসে
+              </p>
+            </div>
+          </div>
+          <div
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold"
+            style={{ background: "#FEE2E2", color: "#991B1B" }}
           >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <h1 className="text-2xl font-bold">
-            অভিযোগ Inbox
-            {newCount > 0 && (
-              <Badge className="ml-2 bg-gold text-navy">{newCount} নতুন</Badge>
-            )}
-          </h1>
+            🔴 {openCount} টি Open
+          </div>
         </div>
 
-        <Tabs value={filter} onValueChange={setFilter} className="mb-6">
-          <TabsList className="bg-white/10">
-            <TabsTrigger value="all">সব</TabsTrigger>
-            <TabsTrigger value="new">নতুন</TabsTrigger>
-            <TabsTrigger value="in_progress">চলমান</TabsTrigger>
-            <TabsTrigger value="resolved">সমাধান হয়েছে</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {/* Filter pills */}
+        <div className="bg-white rounded-xl border p-3 mb-5 flex gap-2 flex-wrap" style={{ borderColor: "#E2E8F0" }}>
+          {FILTERS.map((f) => {
+            const active = filter === f.value;
+            return (
+              <button
+                key={f.value}
+                onClick={() => setFilter(f.value)}
+                className={cn(
+                  "px-4 py-1.5 rounded-full text-sm font-medium border transition-colors",
+                  active
+                    ? "text-white border-transparent"
+                    : "bg-white text-muted-foreground hover:bg-secondary"
+                )}
+                style={
+                  active
+                    ? { background: "#0B2545" }
+                    : { borderColor: "#E2E8F0" }
+                }
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
 
+        {/* List */}
         {loading ? (
           <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin" />
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : filtered.length === 0 ? (
-          <Card className="bg-card text-card-foreground">
-            <CardContent className="py-12 text-center text-muted-foreground">
-              কোনো অভিযোগ নেই
-            </CardContent>
-          </Card>
+          <div className="bg-white rounded-xl border p-12 text-center" style={{ borderColor: "#E2E8F0" }}>
+            <div className="text-[80px] leading-none mb-3">📭</div>
+            <p className="text-[18px] font-semibold" style={{ color: "#334155" }}>
+              এখনো কোনো অভিযোগ নেই
+            </p>
+            <p className="text-sm text-muted-foreground mt-2">
+              গ্রাহকরা QR code scan করে অভিযোগ পাঠালে এখানে দেখাবে
+            </p>
+          </div>
         ) : (
           <div className="space-y-3">
-            {filtered.map((c) => (
-              <Card key={c.id} className="bg-card text-card-foreground">
-                <CardContent className="p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-3 flex-wrap">
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold">{c.customer_name}</span>
-                        <Badge variant="outline" className="font-num text-xs">
-                          #{c.ticket_number}
-                        </Badge>
-                        <Badge
-                          className={
-                            c.status === "new"
-                              ? "bg-gold/20 text-gold border-gold/30"
-                              : c.status === "in_progress"
-                              ? "bg-brand-blue/20 text-brand-blue border-brand-blue/30"
-                              : "bg-success/20 text-success border-success/30"
-                          }
-                          variant="outline"
-                        >
-                          {statusLabels[c.status] || c.status}
-                        </Badge>
-                      </div>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {c.category} •{" "}
-                        {new Date(c.created_at).toLocaleString("bn-BD")}
-                      </p>
+            {filtered.map((c) => {
+              const cs = getCategoryStyle(c.category);
+              const ss = getStatusStyle(c.status);
+              return (
+                <div
+                  key={c.id}
+                  className="bg-white rounded-[14px] border px-6 py-5 transition-shadow hover:shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
+                  style={{ borderColor: "#E2E8F0" }}
+                >
+                  {/* Top row */}
+                  <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className="px-2.5 py-1 rounded-full text-xs font-semibold"
+                        style={{ background: cs.bg, color: cs.text }}
+                      >
+                        {c.category}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md border text-xs font-num text-muted-foreground" style={{ borderColor: "#E2E8F0" }}>
+                        #{c.ticket_number}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ background: ss.dot }}
+                        />
+                        <span style={{ color: ss.text }}>{statusLabels[c.status] || c.status}</span>
+                      </span>
                     </div>
                     <a
                       href={`tel:${c.phone}`}
-                      className="inline-flex items-center gap-1 text-sm text-brand-blue hover:underline"
+                      className="inline-flex items-center gap-1.5 text-sm font-num font-medium hover:underline"
+                      style={{ color: "#0B2545" }}
                     >
                       <Phone className="h-4 w-4" /> {c.phone}
                     </a>
                   </div>
 
-                  <p className="text-sm whitespace-pre-wrap">{c.description}</p>
+                  {/* Middle */}
+                  <div className="space-y-1 mb-3">
+                    {c.customer_name && (
+                      <div className="flex items-center gap-1.5 font-bold" style={{ color: "#0B2545" }}>
+                        <User className="h-4 w-4" /> {c.customer_name}
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Clock className="h-3.5 w-3.5" />
+                      {new Date(c.created_at).toLocaleString("bn-BD")}
+                    </div>
+                    <p className="text-sm text-muted-foreground line-clamp-2 pt-1">
+                      {c.description}
+                    </p>
+                  </div>
 
                   {c.image_url && (
-                    <a href={c.image_url} target="_blank" rel="noreferrer" className="inline-block">
+                    <a href={c.image_url} target="_blank" rel="noreferrer" className="inline-block mb-3">
                       <img
                         src={c.image_url}
                         alt="অভিযোগের ছবি"
                         loading="lazy"
-                        className="max-h-40 rounded border"
+                        className="max-h-32 rounded border"
+                        style={{ borderColor: "#E2E8F0" }}
                       />
                     </a>
                   )}
 
-                  <div className="flex gap-2 flex-wrap">
-                    {c.status !== "in_progress" && (
-                      <Button size="sm" variant="outline" onClick={() => updateStatus(c.id, "in_progress")}>
+                  {/* Actions */}
+                  <div className="flex gap-2 flex-wrap pt-3 border-t" style={{ borderColor: "#E2E8F0" }}>
+                    {c.status !== "in_progress" && c.status !== "resolved" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => updateStatus(c.id, "in_progress")}
+                      >
                         চলমান করুন
                       </Button>
                     )}
                     {c.status !== "resolved" && (
-                      <Button size="sm" onClick={() => updateStatus(c.id, "resolved")}>
+                      <Button
+                        size="sm"
+                        onClick={() => updateStatus(c.id, "resolved")}
+                        className="text-white"
+                        style={{ background: "#0B2545" }}
+                      >
                         সমাধান হয়েছে
                       </Button>
                     )}
                     {c.status !== "new" && (
-                      <Button size="sm" variant="ghost" onClick={() => updateStatus(c.id, "new")}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => updateStatus(c.id, "new")}
+                        className="text-muted-foreground"
+                      >
                         নতুন এ ফেরান
                       </Button>
                     )}
                   </div>
-                </CardContent>
-              </Card>
-            ))}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

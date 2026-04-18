@@ -1,27 +1,16 @@
 
-## Plan: Add area + building fields to complaint form
+## Plan: Password show/hide toggle on Login & Signup
 
-### 1. DB migration
-Add two nullable text columns to `complaints`:
-- `area_name text`
-- `building_name text`
+### Files
+1. `src/pages/Login.tsx` — wrap password input with show/hide toggle
+2. `src/pages/Signup.tsx` — same
 
-### 2. Public complaint form (`src/pages/ComplaintForm.tsx`)
-- Add `area_name` and `building_name` to form state
-- Extend zod schema:
-  - `area_name`: trim, min 2, max 100, required
-  - `building_name`: trim, max 150, optional
-- Insert two new field blocks between phone and category (matching existing styling)
-- Include both in the `supabase.from("complaints").insert(...)` payload (trim; send `building_name` as `null` if empty)
-
-### 3. Complaints inbox (`src/pages/Complaints.tsx`)
-- Add `area_name` and `building_name` to the `Complaint` type and SELECT
-- In each card, below the phone link, render a single line when `area_name` or `building_name` exists:
-  - Both → `📍 {area} • {building}`
-  - Only area → `📍 {area}`
-  - Neither → render nothing
-- Style: `text-[13px] text-[#64748B]`
+### Approach
+- Add local `showPassword` state (boolean) in each page
+- Wrap the password `Input` in a relative div; add an absolute-positioned button on the right with `Eye` / `EyeOff` icons from `lucide-react`
+- Toggle `type` between `"password"` and `"text"` on click
+- Add right padding to input (`pr-10`) so text doesn't overlap the icon
+- Button: `type="button"`, `aria-label="পাসওয়ার্ড দেখান"` / `"পাসওয়ার্ড লুকান"`, gray icon, hover darker
 
 ### Out of scope
-- Dashboard, recent complaints widget, auth, routing, QR/poster — untouched.
-- `src/integrations/supabase/types.ts` regenerates automatically after migration.
+- No DB, no auth logic, no other pages.

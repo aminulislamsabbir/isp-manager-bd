@@ -1,55 +1,74 @@
 
-User mobile installable web app চাচ্ছে (PWA) — Capacitor পরে। Lovable preview iframe এ SW issues আছে, তাই production-only setup করব এবং user কে clearly বলব preview তে install prompt কাজ করবে না, শুধু published URL এ কাজ করবে।
+User এর roadmap approve, এখন simple version: শুধু একটা public link, কোনো OTP/SMS না। আমি Phase 1 focused একটা concise roadmap দিচ্ছি — owner dashboard থেকে link generate, গ্রাহক link এ ঢুকে form fill করবে, owner দেখবে।
 
-## PWA Setup Plan
+## গ্রাহক Complaint System — Roadmap (Simple Version)
 
-### 1. Dependencies
-- Install `vite-plugin-pwa` (dev dependency)
+### 🎯 মূল ধারণা
+- ISP owner একটা **unique link** পাবে (যেমন `isp-manager-bd.lovable.app/c/dhaka-net`)
+- গ্রাহক link এ ঢুকবে → form fill করবে → submit
+- **কোনো login/OTP/SMS verify নেই** — সম্পূর্ণ public
+- Owner dashboard এ সব complaint দেখবে real-time
 
-### 2. Vite config (`vite.config.ts`)
-- VitePWA plugin add করব:
-  - `registerType: "autoUpdate"`
-  - `devOptions: { enabled: false }` — preview তে SW off
-  - `workbox.navigateFallbackDenylist: [/^\/~oauth/]`
-  - Manifest:
-    - `name`: "ISP Manager BD"
-    - `short_name`: "ISP Manager"
-    - `description`: Bangla tagline
-    - `theme_color`: `#0B2545` (navy)
-    - `background_color`: `#ffffff`
-    - `display: "standalone"`
-    - `start_url: "/"`, `scope: "/"`
-    - `lang: "bn"`
-    - `icons`: 192, 512, maskable 512 → `/icon-192.png`, `/icon-512.png`, `/icon-512-maskable.png`
+---
 
-### 3. Icons (`public/`)
-- Generate 3 PNG icons via script (navy bg + gold "IM" text):
-  - `public/icon-192.png` (192x192)
-  - `public/icon-512.png` (512x512)
-  - `public/icon-512-maskable.png` (512x512, safe-zone padding)
-- Use ImageMagick (via nix) to generate from SVG
+### Phase 1 — Setup (Backend)
+**Database:**
+- `isp_settings` table: owner এর slug + business name (owner dashboard থেকে একবার set করবে)
+- `complaints` table: ticket_number, customer_name, phone, category, description, image_url, status, isp_owner_id, created_at
 
-### 4. Entry point (`src/main.tsx`)
-- Add iframe + preview host guard: unregister any existing SW when in `id-preview--*` / `lovableproject.com` / iframe
-- Production builds auto-register via `virtual:pwa-register/react` (handled by plugin's `registerType: autoUpdate`)
+**Security:**
+- Public INSERT allowed (গ্রাহক login ছাড়া submit করতে পারবে)
+- SELECT only by owner (RLS দিয়ে)
+- Storage bucket: `complaint-images` (optional ছবি upload)
 
-### 5. `index.html` updates
-- `<meta name="theme-color" content="#0B2545">`
-- `<link rel="apple-touch-icon" href="/icon-192.png">`
-- `<meta name="apple-mobile-web-app-capable" content="yes">`
-- `<meta name="apple-mobile-web-app-status-bar-style" content="default">`
-- `<meta name="apple-mobile-web-app-title" content="ISP Manager">`
+---
 
-### 6. Install prompt UX (optional, lightweight)
-- New component `src/components/InstallPWAButton.tsx`:
-  - Listens for `beforeinstallprompt` event, stores deferred prompt
-  - Shows a small "অ্যাপ ইনস্টল করুন" button (gold) only when prompt available
-  - On click → `prompt.prompt()`
-- Mount in `Navbar.tsx` (desktop + mobile sheet) — only renders if installable
+### Phase 2 — Owner Side: Link Generate
+- Dashboard এ "Complaint Link" section
+- Owner একবার slug set করবে (যেমন `dhaka-net`)
+- পাবে shareable link + **QR code** (download করে sticker/bill এ লাগাতে পারবে)
+- Copy button + WhatsApp/Facebook share button
 
-### Files
-- New: `public/icon-192.png`, `public/icon-512.png`, `public/icon-512-maskable.png`, `src/components/InstallPWAButton.tsx`
-- Updated: `vite.config.ts`, `src/main.tsx`, `index.html`, `src/components/landing/Navbar.tsx`, `package.json`
+---
 
-### ⚠️ Important note for user
-PWA features (install prompt, offline, home screen icon) **শুধু published URL এ কাজ করবে** (`https://isp-manager-bd.lovable.app`), Lovable editor preview তে কাজ করবে না। Implement করার পর Publish/Update click করতে হবে এবং mobile browser এ published link খুলে install করতে হবে।
+### Phase 3 — Customer Side: Public Form
+**Route:** `/c/:slug` (যেমন `/c/dhaka-net`)
+
+**Form fields (minimal):**
+- নাম
+- মোবাইল নম্বর (শুধু contact, verify না)
+- সমস্যার ধরন (dropdown):
+  - Internet নেই
+  - Slow speed
+  - Cable problem
+  - Bill সংক্রান্ত
+  - অন্যান্য
+- বিস্তারিত (textarea)
+- ছবি (optional)
+
+Submit → **Ticket number** show (যেমন `#DN-1042`) + "ধন্যবাদ, আমরা শীঘ্রই যোগাযোগ করব"
+
+---
+
+### Phase 4 — Owner Inbox
+**Route:** `/dashboard/complaints`
+- সব complaint card view তে
+- Filter: নতুন / চলমান / সমাধান হয়েছে
+- প্রতিটা card এ: নাম, মোবাইল (tap-to-call), সমস্যা, সময়, ছবি
+- Click → detail → status change (নতুন → চলমান → সমাধান)
+- **Realtime:** নতুন complaint এলে toast notification + badge count
+
+---
+
+### Phase 5 — Optional Tracking (পরে)
+- `/track/:ticketNumber` — গ্রাহক ticket number দিয়ে status দেখতে পারবে
+- কোনো login লাগবে না, শুধু ticket number জানলেই হবে
+
+---
+
+### 📍 Implementation Order
+1. **Phase 1 + 2 + 3 একসাথে** = MVP (গ্রাহক complaint জানাতে পারবে, owner দেখতে পারবে)
+2. Phase 4 polish (realtime + filter)
+3. Phase 5 tracking (চাইলে পরে)
+
+বলো কোনটা implement করব — পুরো MVP (Phase 1-4) একসাথে, নাকি ধাপে ধাপে?

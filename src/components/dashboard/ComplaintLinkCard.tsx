@@ -49,7 +49,14 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
       });
   }, [userId, defaultBusinessName]);
 
-  const link = savedSlug ? `${window.location.origin}/c/${savedSlug}` : "";
+  const getPublicOrigin = () => {
+    const host = window.location.hostname;
+    if (host.includes("lovableproject.com") || host.includes("id-preview") || host === "localhost") {
+      return "https://isp-manager-bd.lovable.app";
+    }
+    return window.location.origin;
+  };
+  const link = savedSlug ? `${getPublicOrigin()}/c/${savedSlug}` : "";
 
   const handleSave = async () => {
     const cleanSlug = slugify(slug);

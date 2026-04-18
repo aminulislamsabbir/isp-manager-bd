@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Check, X } from "lucide-react";
+import { Link } from "react-router-dom";
 
 type Plan = {
   name: string;
@@ -120,13 +121,14 @@ const Pricing = () => {
                 </ul>
 
                 <Button
+                  asChild
                   className={`mt-7 h-11 font-semibold ${
                     popular
                       ? "bg-gold text-navy hover:bg-gold/90"
                       : "bg-navy text-white hover:bg-navy/90"
                   }`}
                 >
-                  {p.cta}
+                  <Link to="/signup">{p.cta}</Link>
                 </Button>
               </div>
             );

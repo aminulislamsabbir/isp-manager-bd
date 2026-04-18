@@ -22,6 +22,8 @@ const categories = [
 const schema = z.object({
   customer_name: z.string().trim().min(2, "নাম কমপক্ষে ২ অক্ষর").max(80),
   phone: z.string().trim().min(10, "সঠিক মোবাইল নম্বর দিন").max(20),
+  area_name: z.string().trim().min(2, "এলাকার নাম দিন").max(100),
+  building_name: z.string().trim().max(150).optional().or(z.literal("")),
   category: z.string().min(1, "ক্যাটাগরি নির্বাচন করুন"),
   description: z.string().trim().min(5, "বিস্তারিত লিখুন").max(1000),
 });
@@ -38,6 +40,8 @@ const ComplaintForm = () => {
   const [form, setForm] = useState({
     customer_name: "",
     phone: "",
+    area_name: "",
+    building_name: "",
     category: "",
     description: "",
   });
@@ -89,6 +93,8 @@ const ComplaintForm = () => {
           isp_owner_id: isp.owner_id,
           customer_name: form.customer_name.trim(),
           phone: form.phone.trim(),
+          area_name: form.area_name.trim(),
+          building_name: form.building_name.trim() || null,
           category: form.category,
           description: form.description.trim(),
           image_url,
@@ -181,6 +187,29 @@ const ComplaintForm = () => {
                   maxLength={20}
                   placeholder="01XXXXXXXXX"
                   required
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="area">এলাকার নাম *</Label>
+                <Input
+                  id="area"
+                  value={form.area_name}
+                  onChange={(e) => setForm({ ...form, area_name: e.target.value })}
+                  maxLength={100}
+                  placeholder="যেমন: মিরপুর-১০, উত্তরা সেক্টর-৭"
+                  required
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="building">বিল্ডিং / বাড়ির নাম</Label>
+                <Input
+                  id="building"
+                  value={form.building_name}
+                  onChange={(e) => setForm({ ...form, building_name: e.target.value })}
+                  maxLength={150}
+                  placeholder="যেমন: রহমান ভিলা, ব্লক-C, ফ্ল্যাট-৩০২"
                 />
               </div>
 

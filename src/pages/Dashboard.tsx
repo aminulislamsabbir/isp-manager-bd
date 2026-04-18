@@ -1,16 +1,24 @@
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import ComplaintLinkCard from "@/components/dashboard/ComplaintLinkCard";
-import { Inbox } from "lucide-react";
+import StatusBanner from "@/components/dashboard/StatusBanner";
+import RecentComplaints, {
+  type RecentComplaint,
+} from "@/components/dashboard/RecentComplaints";
+import ComingSoonCards from "@/components/dashboard/ComingSoonCards";
+import { banglaDate } from "@/lib/bangla";
+import { LogOut } from "lucide-react";
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user, loading, signOut } = useAuth();
   const [profileName, setProfileName] = useState<string | undefined>();
+  const [stats, setStats] = useState({ total: 0, today: 0, open: 0 });
+  const [recent, setRecent] = useState<RecentComplaint[]>([]);
+  const [recentLoading, setRecentLoading] = useState(true);
 
   useEffect(() => {
     document.title = "ড্যাশবোর্ড — ISP Manager BD";
@@ -27,8 +35,66 @@ const Dashboard = () => {
       .then(({ data }) => setProfileName(data?.isp_name ?? undefined));
   }, [user]);
 
+  useEffect(() => {
+    if (!user) return;
+    const load = async () => {
+      setRecentLoading(true);
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+
+      const [totalRes, todayRes, openRes, recentRes] = await Promise.all([
+        supabase
+          .from("complaints")
+          .select("id", { count: "exact", head: true })
+          .eq("isp_owner_id", user.id),
+        supabase
+          .from("complaints")
+          .select("id", { count: "exact", head: true })
+          .eq("isp_owner_id", user.id)
+          .gte("created_at", startOfDay.toISOString()),
+        supabase
+          .from("complaints")
+          .select("id", { count: "exact", head: true })
+          .eq("isp_owner_id", user.id)
+          .in("status", ["new", "in_progress"]),
+        supabase
+          .from("complaints")
+          .select("id, ticket_number, phone, category, status, created_at")
+          .eq("isp_owner_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(5),
+      ]);
+
+      setStats({
+        total: totalRes.count ?? 0,
+        today: todayRes.count ?? 0,
+        open: openRes.count ?? 0,
+      });
+      setRecent((recentRes.data as RecentComplaint[]) ?? []);
+      setRecentLoading(false);
+    };
+    load();
+
+    const channel = supabase
+      .channel("dashboard-complaints")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "complaints", filter: `isp_owner_id=eq.${user.id}` },
+        () => load()
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user]);
+
   if (loading || !user) {
-    return <div className="min-h-screen bg-navy text-white flex items-center justify-center">লোড হচ্ছে...</div>;
+    return (
+      <div className="min-h-screen bg-navy text-white flex items-center justify-center">
+        লোড হচ্ছে...
+      </div>
+    );
   }
 
   const handleLogout = async () => {
@@ -37,43 +103,57 @@ const Dashboard = () => {
   };
 
   return (
-    <main className="min-h-screen bg-navy text-white px-4 py-12">
-      <div className="container mx-auto max-w-4xl">
-        <div className="flex items-center justify-between mb-8 flex-wrap gap-3">
-          <h1 className="text-2xl font-bold">
-            ড্যাশবোর্ড <span className="text-gold">— ISP Manager BD</span>
-          </h1>
-          <Button onClick={handleLogout} variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
-            লগআউট
-          </Button>
+    <div className="min-h-screen bg-secondary/40">
+      {/* Top Navbar */}
+      <header className="h-[60px] bg-navy text-white sticky top-0 z-40 border-b border-white/10">
+        <div className="h-full max-w-[1100px] mx-auto px-6 flex items-center justify-between">
+          <div className="font-bold text-lg tracking-tight">
+            <span className="text-white">ISP</span>{" "}
+            <span className="text-gold">Manager BD</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline text-xs text-white/60 truncate max-w-[200px]">
+              {user.email}
+            </span>
+            <Button
+              onClick={handleLogout}
+              variant="outline"
+              size="sm"
+              className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5 mr-1" />
+              লগআউট
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-[1100px] mx-auto px-6 py-6 space-y-6">
+        {/* Page header */}
+        <div className="flex items-end justify-between flex-wrap gap-2">
+          <div>
+            <h1 className="text-2xl font-bold text-navy">ড্যাশবোর্ড</h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              আপনার ISP-এর সম্পূর্ণ নিয়ন্ত্রণ এক জায়গায়
+            </p>
+          </div>
+          <div className="text-xs text-muted-foreground">{banglaDate()}</div>
         </div>
 
-        <div className="grid gap-4">
-          <Card className="bg-card text-card-foreground">
-            <CardHeader>
-              <CardTitle>স্বাগতম! 👋</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <p className="text-sm text-muted-foreground">আপনি লগইন করেছেন:</p>
-              <p className="font-medium">{user.email}</p>
-            </CardContent>
-          </Card>
+        {/* Status banner */}
+        <StatusBanner total={stats.total} today={stats.today} />
 
-          <Card className="bg-card text-card-foreground">
-            <CardContent className="p-4">
-              <Link to="/dashboard/complaints">
-                <Button variant="outline" className="w-full justify-start">
-                  <Inbox className="h-4 w-4 mr-2" />
-                  অভিযোগ Inbox দেখুন
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
+        {/* Two column grid */}
+        <div className="grid lg:grid-cols-[1.2fr_1fr] gap-5">
           <ComplaintLinkCard userId={user.id} defaultBusinessName={profileName} />
+          <RecentComplaints items={recent} openCount={stats.open} loading={recentLoading} />
         </div>
-      </div>
-    </main>
+
+        {/* Coming soon */}
+        <ComingSoonCards />
+      </main>
+    </div>
   );
 };
 

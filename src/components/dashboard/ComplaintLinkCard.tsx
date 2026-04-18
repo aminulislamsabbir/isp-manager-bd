@@ -4,9 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Copy, Download, Share2, Loader2, MessageCircle } from "lucide-react";
+import { Copy, Download, Share2, Loader2, Link2 } from "lucide-react";
 
 interface Props {
   userId: string;
@@ -112,79 +111,96 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
 
   if (loading) {
     return (
-      <Card className="bg-card text-card-foreground">
-        <CardContent className="py-8 flex justify-center">
-          <Loader2 className="h-5 w-5 animate-spin" />
-        </CardContent>
-      </Card>
+      <div className="bg-card rounded-2xl border border-border p-6 shadow-sm flex justify-center py-12">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
     );
   }
 
   return (
-    <Card className="bg-card text-card-foreground">
-      <CardHeader>
-        <CardTitle className="text-lg flex items-center gap-2">
-          <MessageCircle className="h-5 w-5 text-gold" />
-          গ্রাহকের অভিযোগ লিঙ্ক
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid sm:grid-cols-2 gap-3">
-          <div>
-            <Label htmlFor="bn">ব্যবসার নাম</Label>
-            <Input
-              id="bn"
-              value={businessName}
-              onChange={(e) => setBusinessName(e.target.value)}
-              maxLength={80}
-              placeholder="যেমন: Dhaka Net"
-            />
-          </div>
-          <div>
-            <Label htmlFor="sl">Slug (URL)</Label>
-            <Input
-              id="sl"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              maxLength={40}
-              placeholder="dhaka-net"
-            />
-          </div>
+    <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+      <div className="flex items-center gap-3 mb-5">
+        <div className="h-10 w-10 rounded-full bg-brandblue/15 text-brandblue flex items-center justify-center">
+          <Link2 className="h-5 w-5" />
         </div>
-        <Button onClick={handleSave} disabled={saving}>
+        <div>
+          <h3 className="font-bold text-navy">অভিযোগ করার লিংক</h3>
+          <p className="text-xs text-muted-foreground">গ্রাহকদের এই লিংক বা QR code দিন</p>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div>
+          <Label htmlFor="bn" className="text-xs text-muted-foreground">ব্যবসার নাম</Label>
+          <Input
+            id="bn"
+            value={businessName}
+            onChange={(e) => setBusinessName(e.target.value)}
+            maxLength={80}
+            placeholder="যেমন: SabbirNet"
+            className="mt-1"
+          />
+        </div>
+        <div>
+          <Label htmlFor="sl" className="text-xs text-muted-foreground">Slug (URL)</Label>
+          <Input
+            id="sl"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value)}
+            maxLength={40}
+            placeholder="যেমন: sabbirnet"
+            className="mt-1 font-num"
+          />
+          <p className="text-[11px] text-muted-foreground mt-1">শুধু ছোট হাতের অক্ষর ও সংখ্যা</p>
+        </div>
+        <Button
+          onClick={handleSave}
+          disabled={saving}
+          className="w-full bg-navy hover:bg-navy/90 text-white"
+        >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : savedSlug ? "আপডেট করুন" : "তৈরি করুন"}
         </Button>
+      </div>
 
-        {savedSlug && (
-          <div className="pt-4 border-t space-y-4">
+      {savedSlug && (
+        <>
+          <div className="my-5 border-t border-border" />
+
+          <div className="space-y-4">
             <div>
-              <Label>Shareable Link</Label>
+              <Label className="text-xs text-muted-foreground">শেয়ারযোগ্য লিংক</Label>
               <div className="flex gap-2 mt-1">
-                <Input value={link} readOnly className="font-num text-xs" />
-                <Button size="icon" variant="outline" onClick={copyLink}>
+                <Input value={link} readOnly className="font-num text-xs bg-secondary/40" />
+                <Button size="icon" variant="outline" onClick={copyLink} title="কপি">
                   <Copy className="h-4 w-4" />
                 </Button>
-                <Button size="icon" variant="outline" onClick={shareWhatsApp}>
+                <Button size="icon" variant="outline" onClick={shareWhatsApp} title="শেয়ার">
                   <Share2 className="h-4 w-4" />
                 </Button>
               </div>
             </div>
 
-            <div className="flex flex-col items-center gap-2">
-              <div ref={qrRef} className="bg-white p-3 rounded">
+            <div className="flex flex-col items-center gap-3 pt-2">
+              <div ref={qrRef} className="bg-white p-3 rounded-lg border border-border">
                 <QRCodeCanvas value={link} size={160} />
               </div>
-              <Button variant="outline" size="sm" onClick={downloadQR}>
-                <Download className="h-4 w-4 mr-1" /> QR ডাউনলোড
-              </Button>
-              <p className="text-xs text-muted-foreground text-center">
-                বিল/স্টিকারে লাগান — গ্রাহক scan করেই অভিযোগ জানাবে
-              </p>
+              <div className="grid grid-cols-2 gap-2 w-full">
+                <Button variant="outline" onClick={downloadQR}>
+                  <Download className="h-4 w-4 mr-1" /> QR ডাউনলোড
+                </Button>
+                <Button onClick={copyLink} className="bg-navy hover:bg-navy/90 text-white">
+                  <Copy className="h-4 w-4 mr-1" /> লিংক কপি
+                </Button>
+              </div>
+            </div>
+
+            <div className="bg-secondary/60 rounded-lg p-3 text-xs text-muted-foreground leading-relaxed">
+              💡 গ্রাহক এই QR scan করলে সরাসরি অভিযোগ ফর্মে যাবে। কোনো লগইন বা SMS লাগবে না।
             </div>
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </>
+      )}
+    </div>
   );
 };
 

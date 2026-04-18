@@ -270,35 +270,31 @@ const Complaints = () => {
                   )}
 
                   {/* Actions */}
-                  <div className="flex gap-2 flex-wrap pt-3 border-t" style={{ borderColor: "#E2E8F0" }}>
-                    {c.status !== "in_progress" && c.status !== "resolved" && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => updateStatus(c.id, "in_progress")}
-                      >
-                        চলমান করুন
-                      </Button>
-                    )}
-                    {c.status !== "resolved" && (
-                      <Button
-                        size="sm"
-                        onClick={() => updateStatus(c.id, "resolved")}
-                        className="text-white"
-                        style={{ background: "#0B2545" }}
-                      >
-                        সমাধান হয়েছে
-                      </Button>
-                    )}
-                    {c.status !== "new" && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => updateStatus(c.id, "new")}
-                        className="text-muted-foreground"
-                      >
-                        নতুন এ ফেরান
-                      </Button>
+                  <div className="flex gap-2 flex-wrap pt-3 border-t items-center" style={{ borderColor: "#E2E8F0" }}>
+                    {c.status === "resolved" ? (
+                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: "#16A34A" }}>
+                        ✅ এই অভিযোগ সমাধান হয়েছে
+                      </span>
+                    ) : (
+                      <>
+                        {c.status !== "in_progress" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => updateStatus(c.id, "in_progress")}
+                          >
+                            চলমান করুন
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          onClick={() => updateStatus(c.id, "resolved")}
+                          className="text-white"
+                          style={{ background: "#0B2545" }}
+                        >
+                          সমাধান হয়েছে
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>

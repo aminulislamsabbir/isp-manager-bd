@@ -1,74 +1,30 @@
 
-User এর roadmap approve, এখন simple version: শুধু একটা public link, কোনো OTP/SMS না। আমি Phase 1 focused একটা concise roadmap দিচ্ছি — owner dashboard থেকে link generate, গ্রাহক link এ ঢুকে form fill করবে, owner দেখবে।
+User এর shareable link হচ্ছে preview URL (`9ce2d23c-...lovableproject.com/c/sabbirnet`) যা Lovable workspace login চায় কারণ project এখনো **published না** অথবা **published কিন্তু private**।
 
-## গ্রাহক Complaint System — Roadmap (Simple Version)
+## সমস্যা
+- Preview URL (`*.lovableproject.com`) সবসময় Lovable login দাবি করে — এটা শুধু editor এর জন্য
+- Public access এর জন্য **published URL** (`isp-manager-bd.lovable.app`) লাগবে
+- Project published আছে কিনা / public visibility আছে কিনা সেটা check করতে হবে
 
-### 🎯 মূল ধারণা
-- ISP owner একটা **unique link** পাবে (যেমন `isp-manager-bd.lovable.app/c/dhaka-net`)
-- গ্রাহক link এ ঢুকবে → form fill করবে → submit
-- **কোনো login/OTP/SMS verify নেই** — সম্পূর্ণ public
-- Owner dashboard এ সব complaint দেখবে real-time
+## Fix Plan
 
----
+### 1. Publish visibility check + public করা
+- `publish_settings--get_publish_settings` দিয়ে current state দেখব
+- যদি private থাকে → `publish_settings--update_visibility` দিয়ে `public` করব
+- যদি publish না করা থাকে → user কে বলতে হবে top-right "Publish" button click করতে
 
-### Phase 1 — Setup (Backend)
-**Database:**
-- `isp_settings` table: owner এর slug + business name (owner dashboard থেকে একবার set করবে)
-- `complaints` table: ticket_number, customer_name, phone, category, description, image_url, status, isp_owner_id, created_at
+### 2. `ComplaintLinkCard.tsx` update — published URL ব্যবহার করব
+বর্তমানে `window.location.origin` ব্যবহার হচ্ছে যা preview হলে preview URL দেয়। এটা change করব:
+- Production published domain hardcode/detect করব: `https://isp-manager-bd.lovable.app`
+- Logic: যদি current host `lovableproject.com` বা `id-preview` হয় → published URL ব্যবহার করব, নাহলে current origin
+- এতে owner সবসময় public link পাবে যা কেউ login ছাড়া খুলতে পারবে
 
-**Security:**
-- Public INSERT allowed (গ্রাহক login ছাড়া submit করতে পারবে)
-- SELECT only by owner (RLS দিয়ে)
-- Storage bucket: `complaint-images` (optional ছবি upload)
+### 3. QR code ও same public URL দিয়ে generate হবে (auto fix)
 
----
+### Files
+- Updated: `src/components/dashboard/ComplaintLinkCard.tsx`
+- Settings: visibility → public (যদি দরকার হয়)
 
-### Phase 2 — Owner Side: Link Generate
-- Dashboard এ "Complaint Link" section
-- Owner একবার slug set করবে (যেমন `dhaka-net`)
-- পাবে shareable link + **QR code** (download করে sticker/bill এ লাগাতে পারবে)
-- Copy button + WhatsApp/Facebook share button
-
----
-
-### Phase 3 — Customer Side: Public Form
-**Route:** `/c/:slug` (যেমন `/c/dhaka-net`)
-
-**Form fields (minimal):**
-- নাম
-- মোবাইল নম্বর (শুধু contact, verify না)
-- সমস্যার ধরন (dropdown):
-  - Internet নেই
-  - Slow speed
-  - Cable problem
-  - Bill সংক্রান্ত
-  - অন্যান্য
-- বিস্তারিত (textarea)
-- ছবি (optional)
-
-Submit → **Ticket number** show (যেমন `#DN-1042`) + "ধন্যবাদ, আমরা শীঘ্রই যোগাযোগ করব"
-
----
-
-### Phase 4 — Owner Inbox
-**Route:** `/dashboard/complaints`
-- সব complaint card view তে
-- Filter: নতুন / চলমান / সমাধান হয়েছে
-- প্রতিটা card এ: নাম, মোবাইল (tap-to-call), সমস্যা, সময়, ছবি
-- Click → detail → status change (নতুন → চলমান → সমাধান)
-- **Realtime:** নতুন complaint এলে toast notification + badge count
-
----
-
-### Phase 5 — Optional Tracking (পরে)
-- `/track/:ticketNumber` — গ্রাহক ticket number দিয়ে status দেখতে পারবে
-- কোনো login লাগবে না, শুধু ticket number জানলেই হবে
-
----
-
-### 📍 Implementation Order
-1. **Phase 1 + 2 + 3 একসাথে** = MVP (গ্রাহক complaint জানাতে পারবে, owner দেখতে পারবে)
-2. Phase 4 polish (realtime + filter)
-3. Phase 5 tracking (চাইলে পরে)
-
-বলো কোনটা implement করব — পুরো MVP (Phase 1-4) একসাথে, নাকি ধাপে ধাপে?
+### User কে জানাব
+- Published URL এ link কাজ করবে: `https://isp-manager-bd.lovable.app/c/sabbirnet`
+- Latest changes দেখতে "Publish" → "Update" click করতে হবে

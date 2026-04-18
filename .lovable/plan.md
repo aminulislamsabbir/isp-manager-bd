@@ -1,64 +1,57 @@
 
-User wants a complete dashboard redesign. Plan is clear from the spec. Let me outline concise execution.
+Two tasks. Both clear specs. Concise plan.
 
-## Dashboard Redesign Plan
+## Task 1: Redesign `/dashboard/complaints` page
 
-### Files to modify
-1. **`src/pages/Dashboard.tsx`** — Complete rewrite with new layout
-2. **`src/components/dashboard/ComplaintLinkCard.tsx`** — Restyle to match new design (white card, icon header, divider, buttons layout, info note box)
-3. **New: `src/components/dashboard/StatusBanner.tsx`** — Phase 1 gradient banner with stats pills
-4. **New: `src/components/dashboard/RecentComplaints.tsx`** — Right-column recent tickets list with empty state
-5. **New: `src/components/dashboard/ComingSoonCards.tsx`** — 3 dashed cards for Phase 2/3 features
+**File:** `src/pages/Complaints.tsx` (full rewrite of UI, keep all data/logic)
 
-### Layout structure
-```
-[Navbar — keep, polish]
-[Light gray bg, max-w-1100, p-6]
-  ├─ Header row: title + subtitle | bangla date
-  ├─ Phase 1 gradient banner (navy→blue, gold badge, 2 stat pills)
-  ├─ Grid 55/45:
-  │   ├─ Left: ComplaintLinkCard (restyled)
-  │   └─ Right: RecentComplaints
-  └─ "পরবর্তী ফিচারসমূহ" → 3 ComingSoon cards
-```
+Changes:
+- Background: light gray `#F1F5F9` instead of dark navy
+- Container: `max-w-[900px]` centered, `p-6`
+- Header: outline back button + bold navy title "অভিযোগ Inbox" + subtitle "সব গ্রাহকের অভিযোগ এখানে আসে"; right side red badge "🔴 X টি Open"
+- Filter tabs: pill-style in white card container (replace current shadcn Tabs styling) — সব / নতুন / চলমান / সমাধান হয়েছে; active = navy bg white text, inactive = white bg gray text, rounded-full
+- Ticket cards: white bg, border `#E2E8F0`, rounded-xl, hover shadow
+  - Top row: issue type colored pill + ticket # outline badge + status badge with colored dot + phone link (right)
+  - Middle: customer name (bold w/ 👤), timestamp (gray w/ 🕐), description (gray, line-clamp-2)
+  - Bottom: action buttons based on current status
+    - "সমাধান হয়েছে" → navy filled
+    - "চলমান করুন" → outline
+    - "নতুন এ ফেরান" → ghost gray
+- Issue type badge color map (helper function):
+  - Internet নেই → red `#FEE2E2`/`#991B1B`
+  - Bill সংক্রান্ত → yellow `#FEF9C3`/`#854D0E`
+  - Slow Speed → blue `#DBEAFE`/`#1E40AF`
+  - Router সমস্যা → purple `#EDE9FE`/`#5B21B6`
+  - Other → gray `#F3F4F6`/`#374151`
+- Status badge with colored dot:
+  - নতুন → orange `#EA580C`
+  - চলমান → blue `#2563EB`
+  - সমাধান হয়েছে → green `#16A34A`
+- Empty state: 📭 (80px) + "এখনো কোনো অভিযোগ নেই" + helper text
+- Keep optimistic updates, realtime subscription, filter logic, image preview
 
-### Data fetching (in Dashboard.tsx)
-Single effect after slug load:
-- `complaints` count where `isp_owner_id = user.id` → total
-- Same with `created_at >= today` → today's new
-- Same ordered desc, limit 5 → recent list
-- Open count = status in ('new','in_progress')
+## Task 2: Printable A4 poster QR download
 
-Pass as props to banner + recent list. Pass `slug` up from ComplaintLinkCard via callback so dashboard knows when to refetch (not critical — initial load is enough).
+**Library:** install `html2canvas`
 
-### ComplaintLinkCard restyle (keep all logic)
-- White card, rounded-2xl, border, shadow-sm
-- Header: blue circle with Link2 icon + title + subtitle
-- Inputs unchanged logic, restyled labels
-- Navy full-width "আপডেট করুন" button
-- Divider
-- Shareable link row + copy/share icon buttons
-- Centered QR (160px white box)
-- Two action buttons row: outline download + filled navy copy
-- Bottom info box: light gray rounded with 💡 tip text
+**File:** `src/components/dashboard/ComplaintLinkCard.tsx`
 
-### RecentComplaints component
-- White card matching left card style
-- Header: orange circle 🎫 icon + title + red "Open: X" badge
-- Empty state: centered 📭 + Bangla text
-- Otherwise: list of 5 rows with phone, category icon+text, status badge, relative time (Bangla "X ঘণ্টা আগে" using simple helper)
-- Footer link button → `/dashboard/complaints`
+Changes:
+- Replace current `downloadQR()` (canvas → PNG of just QR) with poster generator
+- Add hidden A4-sized poster div (`794 x 1123px`, absolutely positioned off-screen `-left-[9999px]`) rendered with React, containing:
+  - Top banner (navy, 80px): white text business name centered with ⚡ icon
+  - Heading: "ইন্টারনেট সমস্যা হলে এখানে জানান" (bold, 28px, navy)
+  - QR (250x250) with 8px navy border, 12px padding, rounded
+  - Instructions block: "📱 QR Code scan করুন / অথবা এই লিংকে যান:" + URL
+  - Steps: ① QR scan ② সমস্যার ধরন ③ নাম ও ফোন ④ Submit + "আমরা দ্রুত সমাধান করবো ✅"
+  - Helpline phone (optional input — add small input field in card so owner can set helpline; if blank, hide that line)
+  - Bottom strip (gold, 50px): "Powered by ISP Manager BD" navy text
+- Padding 40px sides, font Hind Siliguri (already loaded globally)
+- On "QR ডাউনলোড" click:
+  1. Show toast "ডাউনলোড হচ্ছে..."
+  2. `html2canvas(posterRef.current, { scale: 2, backgroundColor: '#fff' })` → PNG
+  3. Trigger download as `${slug}-complaint-poster.png`
+- Keep existing "লিংক কপি" button as-is
+- Helpline phone: add a small input field above the download buttons; store locally in component state for now (no DB persistence — keeps scope tight). If user wants persistence later we add an `isp_settings.helpline_phone` column.
 
-### ComingSoonCards
-- 3-column grid (md), each: dashed border, opacity-70 white bg, 48px emoji, title, desc, phase pill bottom, "শীঘ্রই আসছে 🔒" top-right badge
-
-### Bangla date helper
-Inline: `new Intl.DateTimeFormat('bn-BD', {dateStyle:'long'}).format(new Date())`
-
-### Bangla relative time helper
-Small util: minutes/hours/days ago in Bangla with Bangla numerals.
-
-### Color tokens
-Use direct hex from spec where needed (#0B2545 navy, #F39C12 gold, #2E86C1 blue, #F1F5F9 bg) since they match existing brand.
-
-No DB changes. No routing changes. Public form untouched.
+**No DB changes. No routing changes. Public form untouched.**

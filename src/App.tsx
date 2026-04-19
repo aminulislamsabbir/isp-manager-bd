@@ -10,6 +10,7 @@ import Login from "./pages/Login.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
 import Complaints from "./pages/Complaints.tsx";
 import ComplaintForm from "./pages/ComplaintForm.tsx";
+import SuperAdmin from "./pages/SuperAdmin.tsx";
 
 const queryClient = new QueryClient();
 
@@ -26,6 +27,7 @@ const App = () => (
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/dashboard/complaints" element={<Complaints />} />
           <Route path="/c/:slug" element={<ComplaintForm />} />
+          <Route path="/superadmin" element={<SuperAdmin />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

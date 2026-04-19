@@ -1,62 +1,57 @@
 
 
-## Super Admin Panel Plan
+## কেন PWA ঠিকমতো কাজ করছে না
 
-A new gated `/superadmin` route only accessible to `ai.sabbir.dev@gmail.com`, plus a subtle entry link from the main dashboard navbar for that same user.
+আপনার PWA setup-এ ৩টা আলাদা সমস্যা একসাথে হচ্ছে — সেজন্য install prompt আসছে না, অথবা আসলেও app properly install/update হচ্ছে না।
 
-### Access control
-- Client-side gate inside the page: on mount, check `useAuth().user?.email`. If not `ai.sabbir.dev@gmail.com` → `navigate("/dashboard", { replace: true })`. While loading → show "লোড হচ্ছে...".
-- Note: this is UI gating only. Real data protection still comes from Supabase RLS — the existing policies already restrict each ISP owner to their own complaints/profiles. So a non-admin who manually visits `/superadmin` won't actually see other ISPs' data even before the redirect fires.
-- **Caveat the user should know**: current RLS lets each user read only their own `profiles` row and their own `complaints`. The Super Admin needs to read **all** rows. Without a backend change, the admin's queries will return only their own row too. To make this work properly we'll add a tiny backend piece (see "Backend" below).
+### সমস্যা ১ — Lovable preview-তে PWA কাজ করেই না (by design)
 
-### Files to create
+আপনি এখন দেখছেন `id-preview--...lovableproject.com` URL-এ, যা একটা iframe-এর ভিতরে চলে। `src/main.tsx`-এ আমরা explicitly preview/iframe-এ service worker **unregister** করে দিচ্ছি (lines 18-22)। এটা ঠিক আছে — না করলে preview-তে stale cache-এর কারণে আপনার code update দেখাই যেত না।
 
-1. `src/pages/SuperAdmin.tsx` — the new page.
-2. `src/components/superadmin/StatsCards.tsx` — 4 stat cards (মোট ISP / মোট অভিযোগ / আজকের নতুন / MRR "শীঘ্রই").
-3. `src/components/superadmin/IspClientList.tsx` — table of all ISPs (business_name, slug, email, joined date, complaint count, "Free MVP" badge). Empty state: 📭 "এখনো কোনো ISP যোগ দেয়নি".
-4. `src/components/superadmin/AllComplaintsTable.tsx` — last 20 complaints across all ISPs, newest first, with colored category + status badges.
-5. `src/components/superadmin/SuperAdminComingSoon.tsx` — 3 dashed cards (Subscription Management, Revenue Analytics, Announcements — all "Phase 4"), reusing the same visual pattern as `ComingSoonCards.tsx`.
+মানে: **preview-তে PWA test করা যাবে না।** শুধু published URL (`isp-manager-bd.lovable.app`) বা custom domain-এ test করতে হবে।
 
-### Files to edit
+### সমস্যা ২ — Service worker registration code-ই নেই
 
-- `src/App.tsx` — add `<Route path="/superadmin" element={<SuperAdmin />} />` above the catch-all.
-- `src/pages/Dashboard.tsx` — in the top navbar, conditionally show a subtle "⚙ Super Admin" link → `/superadmin` only when `user.email === "ai.sabbir.dev@gmail.com"`.
+`vite-plugin-pwa` `registerType: "autoUpdate"` দিয়ে SW file generate করে, কিন্তু ব্রাউজারে register করার জন্য entry file-এ এই import দরকার:
 
-### Backend (required for the page to actually show cross-ISP data)
+```ts
+import { registerSW } from 'virtual:pwa-register'
+registerSW({ immediate: true })
+```
 
-Current RLS blocks the admin from seeing other users' rows. We'll add **two SECURITY DEFINER RPCs** + a **role check** that only return data when the caller is the platform admin:
+আপনার `main.tsx`-এ এটা **নাই**। তাই production build-এও SW automatically register হচ্ছে না → install prompt আসছে না, offline support নেই, "অ্যাপ ইনস্টল করুন" button কখনো show হয় না (কারণ `beforeinstallprompt` event fire হয় না)।
 
-1. New enum + table:
-   - `create type app_role as enum ('admin', 'user');`
-   - `public.user_roles (id, user_id, role)` with RLS enabled.
-2. `public.has_role(_user_id uuid, _role app_role) returns boolean` (SECURITY DEFINER, stable).
-3. Seed: insert one row giving the `admin` role to the user whose email is `ai.sabbir.dev@gmail.com` (looked up from `auth.users` in the migration).
-4. Three SECURITY DEFINER functions, each guarded by `if not has_role(auth.uid(), 'admin') then raise exception 'forbidden'; end if;`:
-   - `admin_list_isps()` → returns `business_name, slug, email, created_at, complaint_count` (joins `profiles` + `isp_settings` + `auth.users.email` + count from `complaints`).
-   - `admin_list_complaints(_limit int)` → returns last N complaints joined with their ISP slug.
-   - `admin_platform_stats()` → returns `total_isps, total_complaints, today_complaints`.
+### সমস্যা ৩ — Production-এও iframe guard আটকাচ্ছে কিনা check দরকার
 
-The frontend will call these with `supabase.rpc('admin_list_isps')` etc. This keeps RLS strict everywhere else and only opens cross-tenant access through audited admin RPCs.
+Current guard: `isPreviewHost || isInIframe`. `isInIframe` cross-origin context-এ true হয়ে যায়। Published `isp-manager-bd.lovable.app` সরাসরি browser tab-এ খুললে problem নেই, কিন্তু কোথাও embed হলে SW আবার unregister হবে — এটা intended behavior।
 
-### UI / styling notes
+---
 
-- Reuse existing tokens: `bg-navy`, `text-gold`, `bg-secondary/40` page bg (matches dashboard).
-- Tables: white card, `rounded-[14px]`, navy header row with white text, alternating `bg-white` / `bg-[#F8FAFC]`, hover `bg-blue-50`, row height ~52px.
-- Stats cards: navy / brandblue / gold / muted-gray for MRR (faded). Use existing `Card` primitive.
-- Bangla date formatting: reuse `banglaDate()` from `src/lib/bangla.ts`.
-- Status badge colors: `new` → blue, `in_progress` → gold, `resolved` → success green.
-- Coming-soon cards: copy structure from `src/components/dashboard/ComingSoonCards.tsx`, swap content + use "Phase 4" badge.
+## Fix Plan (একটাই file change)
 
-### Out of scope (explicitly untouched)
+`src/main.tsx`:
 
-- `/dashboard`, `/dashboard/complaints`, `/c/{slug}` pages
-- Auth flow (`useAuth`, Login, Signup)
-- Supabase client config
-- Existing RLS on `profiles`, `complaints`, `isp_settings` — only **adds** new tables/functions, never modifies existing policies
+1. PWA register helper add করব production + non-iframe + non-preview-host হলে:
+   ```ts
+   if (!isPreviewHost && !isInIframe && import.meta.env.PROD) {
+     const { registerSW } = await import('virtual:pwa-register');
+     registerSW({ immediate: true });
+   }
+   ```
+2. বাকি unregister logic preview/iframe-এর জন্য রেখে দেব (stale cache prevention)।
 
-### Verification after build
+`vite.config.ts`-এ কোনো change লাগবে না — manifest, icons, workbox সব ঠিক আছে।
 
-- Log in as `ai.sabbir.dev@gmail.com` → "⚙ Super Admin" link appears in dashboard navbar → `/superadmin` loads with real numbers.
-- Log in as any other user → `/superadmin` redirects to `/dashboard`, no admin link visible.
-- Tables show all ISPs and last 20 complaints across the platform.
+## Verify করার নিয়ম (preview-তে না, published-এ)
+
+1. উপরে ডানে **Publish → Update** ক্লিক করুন।
+2. নতুন tab-এ `https://isp-manager-bd.lovable.app` খুলুন (preview নয়)।
+3. Chrome DevTools → Application → Service Workers → registered SW দেখা যাবে।
+4. Address bar-এ install icon আসবে, navbar-এ "অ্যাপ ইনস্টল করুন" button visible হবে।
+5. Mobile-এ Chrome menu → "Add to Home screen" / "Install app" option আসবে।
+
+## Scope
+
+- শুধু `src/main.tsx` modify
+- Dashboard / SuperAdmin / Auth / DB কিছু touch হবে না
 

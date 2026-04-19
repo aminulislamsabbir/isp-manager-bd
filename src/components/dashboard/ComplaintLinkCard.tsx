@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { QRCodeCanvas } from "qrcode.react";
+import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import html2canvas from "html2canvas";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -59,6 +59,7 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
     }
     return window.location.origin;
   };
+
   const link = savedSlug ? `${getPublicOrigin()}/c/${savedSlug}` : "";
 
   const handleSave = async () => {
@@ -71,6 +72,7 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
       toast({ title: "ব্যবসার নাম দিন", variant: "destructive" });
       return;
     }
+
     setSaving(true);
     const { error } = await supabase.from("isp_settings").upsert(
       {
@@ -81,6 +83,7 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
       { onConflict: "owner_id" }
     );
     setSaving(false);
+
     if (error) {
       toast({
         title: "সংরক্ষণ ব্যর্থ",
@@ -89,6 +92,7 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
       });
       return;
     }
+
     setSavedSlug(cleanSlug);
     toast({ title: "✅ সংরক্ষণ হয়েছে" });
   };
@@ -104,28 +108,34 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
   };
 
   const downloadPoster = async () => {
-    if (!posterRef.current) return;
+    if (!posterRef.current || !savedSlug) return;
+
     setDownloading(true);
     toast({ title: "পোস্টার তৈরি হচ্ছে..." });
+
     try {
-      // Ensure fonts are loaded and QR canvas is painted
-      if (document.fonts && document.fonts.ready) {
+      if (document.fonts?.ready) {
         await document.fonts.ready;
       }
-      await new Promise((r) => setTimeout(r, 150));
+
+      await new Promise((resolve) => setTimeout(resolve, 150));
+
       const canvas = await html2canvas(posterRef.current, {
         scale: 2,
         backgroundColor: "#ffffff",
         useCORS: true,
         windowWidth: 794,
         windowHeight: 1123,
+        logging: false,
       });
+
       const url = canvas.toDataURL("image/png");
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${savedSlug}-complaint-poster.png`;
+      a.download = `${savedSlug}-poster.png`;
       a.click();
-      toast({ title: "✅ পোস্টার ডাউনলোড হয়েছে" });
+
+      toast({ title: "✅ ডাউনলোড সম্পন্ন!" });
     } catch (e: any) {
       toast({ title: "ডাউনলোড ব্যর্থ", description: e?.message, variant: "destructive" });
     } finally {
@@ -143,8 +153,8 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
 
   return (
     <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
-      <div className="flex items-center gap-3 mb-5">
-        <div className="h-10 w-10 rounded-full bg-brandblue/15 text-brandblue flex items-center justify-center">
+      <div className="mb-5 flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brandblue/15 text-brandblue">
           <Link2 className="h-5 w-5" />
         </div>
         <div>
@@ -155,7 +165,9 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
 
       <div className="space-y-3">
         <div>
-          <Label htmlFor="bn" className="text-xs text-muted-foreground">ব্যবসার নাম</Label>
+          <Label htmlFor="bn" className="text-xs text-muted-foreground">
+            ব্যবসার নাম
+          </Label>
           <Input
             id="bn"
             value={businessName}
@@ -165,8 +177,11 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
             className="mt-1"
           />
         </div>
+
         <div>
-          <Label htmlFor="sl" className="text-xs text-muted-foreground">Slug (URL)</Label>
+          <Label htmlFor="sl" className="text-xs text-muted-foreground">
+            Slug (URL)
+          </Label>
           <Input
             id="sl"
             value={slug}
@@ -175,13 +190,10 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
             placeholder="যেমন: sabbirnet"
             className="mt-1 font-num"
           />
-          <p className="text-[11px] text-muted-foreground mt-1">শুধু ছোট হাতের অক্ষর ও সংখ্যা</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">শুধু ছোট হাতের অক্ষর ও সংখ্যা</p>
         </div>
-        <Button
-          onClick={handleSave}
-          disabled={saving}
-          className="w-full bg-navy hover:bg-navy/90 text-white"
-        >
+
+        <Button onClick={handleSave} disabled={saving} className="w-full bg-navy text-white hover:bg-navy/90">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : savedSlug ? "আপডেট করুন" : "তৈরি করুন"}
         </Button>
       </div>
@@ -193,8 +205,8 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
           <div className="space-y-4">
             <div>
               <Label className="text-xs text-muted-foreground">শেয়ারযোগ্য লিংক</Label>
-              <div className="flex gap-2 mt-1">
-                <Input value={link} readOnly className="font-num text-xs bg-secondary/40" />
+              <div className="mt-1 flex gap-2">
+                <Input value={link} readOnly className="bg-secondary/40 font-num text-xs" />
                 <Button size="icon" variant="outline" onClick={copyLink} title="কপি">
                   <Copy className="h-4 w-4" />
                 </Button>
@@ -205,11 +217,14 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
             </div>
 
             <div className="flex flex-col items-center gap-3 pt-2">
-              <div ref={qrRef} className="bg-white p-3 rounded-lg border border-border">
+              <div ref={qrRef} className="rounded-lg border border-border bg-white p-3">
                 <QRCodeCanvas value={link} size={160} />
               </div>
+
               <div className="w-full">
-                <Label htmlFor="hl" className="text-xs text-muted-foreground">হেল্পলাইন নম্বর (পোস্টারে দেখাবে — ঐচ্ছিক)</Label>
+                <Label htmlFor="hl" className="text-xs text-muted-foreground">
+                  হেল্পলাইন নম্বর (পোস্টারে দেখাবে — ঐচ্ছিক)
+                </Label>
                 <Input
                   id="hl"
                   value={helpline}
@@ -218,24 +233,24 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
                   className="mt-1 font-num"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2 w-full">
+
+              <div className="grid w-full grid-cols-2 gap-2">
                 <Button variant="outline" onClick={downloadPoster} disabled={downloading}>
-                  {downloading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Download className="h-4 w-4 mr-1" />}
-                  পোস্টার ডাউনলোড
+                  {downloading ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Download className="mr-1 h-4 w-4" />}
+                  QR ডাউনলোড
                 </Button>
-                <Button onClick={copyLink} className="bg-navy hover:bg-navy/90 text-white">
-                  <Copy className="h-4 w-4 mr-1" /> লিংক কপি
+                <Button onClick={copyLink} className="bg-navy text-white hover:bg-navy/90">
+                  <Copy className="mr-1 h-4 w-4" /> লিংক কপি
                 </Button>
               </div>
             </div>
 
-            <div className="bg-secondary/60 rounded-lg p-3 text-xs text-muted-foreground leading-relaxed">
+            <div className="rounded-lg bg-secondary/60 p-3 text-xs leading-relaxed text-muted-foreground">
               💡 গ্রাহক এই QR scan করলে সরাসরি অভিযোগ ফর্মে যাবে। কোনো লগইন বা SMS লাগবে না।
             </div>
           </div>
 
-          {/* Hidden A4 poster for download */}
-          <div style={{ position: "absolute", left: "-9999px", top: 0 }} aria-hidden>
+          <div style={{ position: "fixed", left: "-10000px", top: 0, pointerEvents: "none" }} aria-hidden>
             <div
               id="poster-content"
               ref={posterRef}
@@ -245,18 +260,16 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
                 background: "#ffffff",
                 fontFamily: "'Hind Siliguri', sans-serif",
                 color: "#0B2545",
-                display: "block",
                 position: "relative",
+                overflow: "hidden",
                 boxSizing: "border-box",
               }}
             >
-              {/* TOP BANNER */}
               <div
                 style={{
                   height: "104px",
                   background: "#0B2545",
                   color: "#ffffff",
-                  display: "block",
                   textAlign: "center",
                   padding: "18px 20px 0",
                   boxSizing: "border-box",
@@ -268,69 +281,78 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
                   </svg>
                   {businessName} Internet
                 </div>
-                <div style={{ fontSize: "15px", color: "#F39C12", marginTop: "8px", fontWeight: 600, display: "block" }}>
+                <div style={{ marginTop: "8px", display: "block", fontSize: "15px", fontWeight: 600, color: "#F39C12" }}>
                   আপনার বিশ্বস্ত ইন্টারনেট
                 </div>
               </div>
 
-              {/* CENTER SECTION */}
               <div
                 style={{
                   padding: "36px 40px 0",
-                  display: "block",
                   textAlign: "center",
                   boxSizing: "border-box",
                 }}
               >
-                <div style={{ fontSize: "30px", fontWeight: 800, color: "#0B2545", lineHeight: 1.2, marginBottom: "6px" }}>
+                <div style={{ marginBottom: "6px", fontSize: "30px", fontWeight: 800, lineHeight: 1.2, color: "#0B2545" }}>
                   ইন্টারনেট সমস্যা?
                 </div>
-                <div style={{ fontSize: "16px", color: "#64748b", marginBottom: "10px" }}>
+                <div style={{ marginBottom: "10px", fontSize: "16px", color: "#64748b" }}>
                   এখানে জানান — ২৪ ঘণ্টা
                 </div>
-                <div style={{ width: "80px", height: "3px", background: "#F39C12", margin: "0 auto", borderRadius: "2px" }} />
+                <div style={{ width: "80px", height: "3px", margin: "0 auto", borderRadius: "2px", background: "#F39C12" }} />
 
-                {/* QR BOX */}
-                <div style={{ display: "block", textAlign: "center", margin: "26px 0 18px" }}>
+                <div style={{ margin: "26px 0 18px", textAlign: "center" }}>
                   <div
                     style={{
-                      display: "inline-block",
+                      display: "inline-flex",
+                      width: "288px",
+                      height: "288px",
+                      alignItems: "center",
+                      justifyContent: "center",
                       border: "8px solid #0B2545",
-                      padding: "16px",
                       borderRadius: "12px",
                       background: "#ffffff",
+                      boxSizing: "border-box",
                     }}
                   >
-                    <QRCodeCanvas value={link} size={240} />
+                    <QRCodeSVG value={link} size={240} bgColor="#ffffff" fgColor="#0B2545" includeMargin={false} level="M" />
                   </div>
                 </div>
 
-                <div style={{ fontSize: "16px", color: "#0B2545", fontWeight: 700, marginBottom: "8px" }}>
+                <div style={{ marginBottom: "8px", fontSize: "16px", fontWeight: 700, color: "#0B2545" }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0B2545" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-block", verticalAlign: "-3px", marginRight: "6px" }}>
-                    <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                    <rect x="7" y="2" width="10" height="20" rx="2" ry="2" />
+                    <line x1="11" y1="18" x2="13" y2="18" />
                   </svg>
                   মোবাইলে QR Scan করুন
                 </div>
-                <div style={{ fontSize: "13px", color: "#64748b", marginBottom: "4px" }}>
-                  অথবা লিংকে যান:
-                </div>
-                <div style={{ fontSize: "14px", color: "#2E86C1", fontWeight: 700, marginBottom: "22px", wordBreak: "break-all", fontFamily: "Sora, sans-serif" }}>
+                <div style={{ marginBottom: "4px", fontSize: "13px", color: "#64748b" }}>অথবা লিংকে যান:</div>
+                <div
+                  style={{
+                    marginBottom: "22px",
+                    wordBreak: "break-all",
+                    fontFamily: "Sora, sans-serif",
+                    fontSize: "14px",
+                    fontWeight: 700,
+                    color: "#2E86C1",
+                  }}
+                >
                   {link.replace(/^https?:\/\//, "")}
                 </div>
 
-                <div style={{ width: "60%", height: "1px", background: "#E2E8F0", margin: "0 auto 18px" }} />
+                <div style={{ width: "60%", height: "1px", margin: "0 auto 18px", background: "#E2E8F0" }} />
 
-                <div style={{ fontSize: "16px", fontWeight: 700, color: "#0B2545", marginBottom: "10px" }}>
+                <div style={{ marginBottom: "10px", fontSize: "16px", fontWeight: 700, color: "#0B2545" }}>
                   কীভাবে অভিযোগ করবেন:
                 </div>
-                <div style={{ fontSize: "14px", lineHeight: 1.9, color: "#1e293b", display: "inline-block", textAlign: "left" }}>
+                <div style={{ display: "inline-block", textAlign: "left", fontSize: "14px", lineHeight: 1.9, color: "#1e293b" }}>
                   <div>① QR scan করুন</div>
                   <div>② সমস্যার ধরন বেছে নিন</div>
                   <div>③ নাম ও ফোন নম্বর দিন</div>
                   <div>④ Submit করুন</div>
                 </div>
 
-                <div style={{ fontSize: "16px", fontWeight: 700, color: "#1A8A4A", marginTop: "18px" }}>
+                <div style={{ marginTop: "18px", fontSize: "16px", fontWeight: 700, color: "#1A8A4A" }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A8A4A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-block", verticalAlign: "-3px", marginRight: "6px" }}>
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
@@ -338,17 +360,15 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
                 </div>
 
                 {helpline.trim() && (
-                  <div style={{ fontSize: "16px", fontWeight: 700, color: "#0B2545", marginTop: "14px" }}>
+                  <div style={{ marginTop: "14px", fontSize: "16px", fontWeight: 700, color: "#0B2545" }}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B2545" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-block", verticalAlign: "-2px", marginRight: "6px" }}>
                       <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.37 1.9.72 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.35 1.85.59 2.81.72A2 2 0 0 1 22 16.92z" />
                     </svg>
-                    হেল্পলাইন:{" "}
-                    <span style={{ fontFamily: "Sora, sans-serif" }}>{helpline}</span>
+                    হেল্পলাইন: <span style={{ fontFamily: "Sora, sans-serif" }}>{helpline}</span>
                   </div>
                 )}
               </div>
 
-              {/* BOTTOM STRIP — absolute positioned columns to guarantee layout */}
               <div
                 style={{
                   position: "absolute",
@@ -370,7 +390,7 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
                   }}
                 >
                   <div style={{ fontSize: "11px", fontWeight: 600, color: "#0B2545" }}>Powered by</div>
-                  <div style={{ fontSize: "16px", fontWeight: 800, color: "#0B2545", marginTop: "2px" }}>ISP Manager BD</div>
+                  <div style={{ marginTop: "2px", fontSize: "16px", fontWeight: 800, color: "#0B2545" }}>ISP Manager BD</div>
                 </div>
                 <div
                   style={{
@@ -378,11 +398,11 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
                     right: "32px",
                     top: "22px",
                     width: "260px",
+                    textAlign: "right",
+                    fontFamily: "Sora, sans-serif",
                     fontSize: "13px",
                     fontWeight: 700,
                     color: "#0B2545",
-                    textAlign: "right",
-                    fontFamily: "Sora, sans-serif",
                   }}
                 >
                   ispsolution.vercel.app

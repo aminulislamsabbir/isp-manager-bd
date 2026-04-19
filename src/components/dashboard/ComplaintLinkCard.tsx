@@ -230,6 +230,7 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
           {/* Hidden A4 poster for download */}
           <div style={{ position: "absolute", left: "-9999px", top: 0 }} aria-hidden>
             <div
+              id="poster-content"
               ref={posterRef}
               style={{
                 width: "794px",
@@ -241,51 +242,111 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
                 flexDirection: "column",
               }}
             >
-              <div style={{ height: "80px", background: "#0B2545", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "26px", fontWeight: 700 }}>
-                ⚡ {businessName} Internet
+              {/* TOP BANNER */}
+              <div
+                style={{
+                  height: "90px",
+                  background: "#0B2545",
+                  color: "#ffffff",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: "0 20px",
+                }}
+              >
+                <div style={{ fontSize: "30px", fontWeight: 800, lineHeight: 1.1 }}>
+                  ⚡ {businessName} Internet
+                </div>
+                <div style={{ fontSize: "14px", color: "#F39C12", marginTop: "4px", fontWeight: 600 }}>
+                  আপনার বিশ্বস্ত ইন্টারনেট
+                </div>
               </div>
 
-              <div style={{ flex: 1, padding: "40px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-                <h1 style={{ fontSize: "32px", fontWeight: 800, marginTop: "20px", marginBottom: "8px", color: "#0B2545", lineHeight: 1.3 }}>
-                  ইন্টারনেট সমস্যা হলে<br />এখানে জানান
+              {/* CENTER SECTION */}
+              <div
+                style={{
+                  flex: 1,
+                  padding: "40px",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  textAlign: "center",
+                }}
+              >
+                <h1 style={{ fontSize: "28px", fontWeight: 800, margin: "8px 0 6px", color: "#0B2545" }}>
+                  ইন্টারনেট সমস্যা?
                 </h1>
-                <div style={{ width: "120px", height: "3px", background: "#F39C12", margin: "16px auto 28px" }} />
+                <p style={{ fontSize: "16px", color: "#64748b", margin: 0 }}>
+                  এখানে জানান — ২৪ ঘণ্টা
+                </p>
 
-                <div style={{ border: "8px solid #0B2545", padding: "12px", borderRadius: "12px", background: "#fff", marginBottom: "24px" }}>
-                  <QRCodeCanvas value={link} size={250} />
+                {/* QR BOX */}
+                <div
+                  style={{
+                    border: "8px solid #0B2545",
+                    padding: "16px",
+                    borderRadius: "12px",
+                    background: "#ffffff",
+                    margin: "28px 0",
+                  }}
+                >
+                  <QRCodeCanvas value={link} size={240} />
                 </div>
 
-                <p style={{ fontSize: "20px", fontWeight: 600, marginBottom: "6px" }}>📱 QR Code scan করুন</p>
-                <p style={{ fontSize: "16px", color: "#475569", marginBottom: "6px" }}>অথবা এই লিংকে যান:</p>
-                <p style={{ fontSize: "18px", fontWeight: 700, color: "#2E86C1", marginBottom: "24px", wordBreak: "break-all" }}>
+                <p style={{ fontSize: "16px", color: "#0B2545", fontWeight: 600, margin: "0 0 10px" }}>
+                  📱 মোবাইলে QR Scan করুন
+                </p>
+                <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 4px" }}>
+                  অথবা লিংকে যান:
+                </p>
+                <p style={{ fontSize: "13px", color: "#2E86C1", fontWeight: 700, margin: "0 0 24px", wordBreak: "break-all" }}>
                   {link.replace(/^https?:\/\//, "")}
                 </p>
 
-                <div style={{ width: "100%", height: "1px", background: "#E2E8F0", margin: "8px 0 20px" }} />
+                <div style={{ width: "60%", height: "1px", background: "#E2E8F0", margin: "4px 0 20px" }} />
 
-                <p style={{ fontSize: "20px", fontWeight: 700, marginBottom: "12px", color: "#0B2545" }}>কীভাবে অভিযোগ করবেন:</p>
-                <div style={{ fontSize: "17px", lineHeight: 2, color: "#1e293b", textAlign: "left" }}>
+                <p style={{ fontSize: "15px", fontWeight: 700, color: "#0B2545", margin: "0 0 12px" }}>
+                  কীভাবে অভিযোগ করবেন:
+                </p>
+                <div style={{ fontSize: "14px", lineHeight: 1.9, color: "#1e293b", textAlign: "left" }}>
                   <div>① QR scan করুন</div>
                   <div>② সমস্যার ধরন বেছে নিন</div>
-                  <div>③ আপনার নাম ও ফোন দিন</div>
+                  <div>③ নাম ও ফোন নম্বর দিন</div>
                   <div>④ Submit করুন</div>
                 </div>
-                <p style={{ fontSize: "18px", fontWeight: 600, marginTop: "16px", color: "#16A34A" }}>
+
+                <p style={{ fontSize: "15px", fontWeight: 700, color: "#1A8A4A", marginTop: "20px" }}>
                   আমরা দ্রুত সমাধান করবো ✅
                 </p>
 
                 {helpline.trim() && (
-                  <>
-                    <div style={{ width: "100%", height: "1px", background: "#E2E8F0", margin: "20px 0 12px" }} />
-                    <p style={{ fontSize: "18px", fontWeight: 700, color: "#0B2545" }}>
-                      📞 হেল্পলাইন: <span style={{ fontFamily: "Sora, sans-serif" }}>{helpline}</span>
-                    </p>
-                  </>
+                  <p style={{ fontSize: "15px", fontWeight: 700, color: "#0B2545", marginTop: "14px" }}>
+                    📞 হেল্পলাইন:{" "}
+                    <span style={{ fontFamily: "Sora, sans-serif" }}>{helpline}</span>
+                  </p>
                 )}
               </div>
 
-              <div style={{ height: "50px", background: "#F39C12", color: "#0B2545", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: 700 }}>
-                Powered by ISP Manager BD
+              {/* BOTTOM STRIP */}
+              <div
+                style={{
+                  height: "64px",
+                  background: "#F39C12",
+                  color: "#0B2545",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "0 32px",
+                }}
+              >
+                <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
+                  <span style={{ fontSize: "11px", fontWeight: 600 }}>Powered by</span>
+                  <span style={{ fontSize: "15px", fontWeight: 800 }}>ISP Manager BD</span>
+                </div>
+                <div style={{ fontSize: "12px", fontWeight: 700 }}>
+                  ispsolution.vercel.app
+                </div>
               </div>
             </div>
           </div>

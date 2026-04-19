@@ -106,12 +106,19 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
   const downloadPoster = async () => {
     if (!posterRef.current) return;
     setDownloading(true);
-    toast({ title: "ডাউনলোড হচ্ছে..." });
+    toast({ title: "পোস্টার তৈরি হচ্ছে..." });
     try {
+      // Ensure fonts are loaded and QR canvas is painted
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      await new Promise((r) => setTimeout(r, 150));
       const canvas = await html2canvas(posterRef.current, {
         scale: 2,
         backgroundColor: "#ffffff",
         useCORS: true,
+        windowWidth: 794,
+        windowHeight: 1123,
       });
       const url = canvas.toDataURL("image/png");
       const a = document.createElement("a");

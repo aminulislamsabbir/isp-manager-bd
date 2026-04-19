@@ -87,24 +87,19 @@ const ComplaintForm = () => {
         image_url = pub.publicUrl;
       }
 
-      const { data, error } = await supabase
-        .from("complaints")
-        .insert({
-          isp_owner_id: isp.owner_id,
-          customer_name: form.customer_name.trim(),
-          phone: form.phone.trim(),
-          area_name: form.area_name.trim(),
-          building_name: form.building_name.trim() || null,
-          category: form.category,
-          description: form.description.trim(),
-          image_url,
-          ticket_number: "",
-        })
-        .select("ticket_number")
-        .single();
+      const { data, error } = await supabase.rpc("submit_complaint", {
+        _isp_owner_id: isp.owner_id,
+        _customer_name: form.customer_name.trim(),
+        _phone: form.phone.trim(),
+        _area_name: form.area_name.trim(),
+        _building_name: form.building_name.trim() || "",
+        _category: form.category,
+        _description: form.description.trim(),
+        _image_url: image_url,
+      });
 
       if (error) throw error;
-      setTicketNumber(data.ticket_number);
+      setTicketNumber(data as string);
     } catch (err: any) {
       toast({ title: "জমা দেওয়া যায়নি", description: err.message, variant: "destructive" });
     } finally {

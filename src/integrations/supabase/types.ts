@@ -121,7 +121,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      submit_complaint: {
+        Args: {
+          _area_name: string
+          _building_name: string
+          _category: string
+          _customer_name: string
+          _description: string
+          _image_url: string
+          _isp_owner_id: string
+          _phone: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

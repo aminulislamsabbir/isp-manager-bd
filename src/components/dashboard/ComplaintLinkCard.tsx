@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import QRCode from "qrcode";
-import html2canvas from "html2canvas";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,8 +30,6 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
   const [businessName, setBusinessName] = useState("");
   const [helpline, setHelpline] = useState("");
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string>("");
-  const posterRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     supabase
@@ -62,22 +59,6 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
   };
 
   const link = savedSlug ? `${getPublicOrigin()}/c/${savedSlug}` : "";
-
-  // Pre-generate QR as a data URL whenever the link changes
-  useEffect(() => {
-    if (!link) {
-      setQrDataUrl("");
-      return;
-    }
-    QRCode.toDataURL(link, {
-      width: 600,
-      margin: 1,
-      errorCorrectionLevel: "M",
-      color: { dark: "#0B2545", light: "#FFFFFF" },
-    })
-      .then(setQrDataUrl)
-      .catch(() => setQrDataUrl(""));
-  }, [link]);
 
   const handleSave = async () => {
     const cleanSlug = slugify(slug);
@@ -125,33 +106,160 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
   };
 
   const downloadPoster = async () => {
-    if (!posterRef.current || !savedSlug || !qrDataUrl) {
-      toast({ title: "QR এখনো তৈরি হচ্ছে", description: "একটু পরে আবার চেষ্টা করুন", variant: "destructive" });
-      return;
-    }
-
+    if (!savedSlug) return;
     setDownloading(true);
     toast({ title: "পোস্টার তৈরি হচ্ছে..." });
 
     try {
-      if (document.fonts?.ready) {
-        await document.fonts.ready;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 200));
-
-      const canvas = await html2canvas(posterRef.current, {
-        scale: 2,
-        backgroundColor: "#ffffff",
-        useCORS: true,
-        windowWidth: 794,
-        windowHeight: 1123,
-        logging: false,
+      // 1. Generate QR as data URL first
+      const qrDataUrl = await QRCode.toDataURL(link, {
+        width: 600,
+        margin: 2,
+        errorCorrectionLevel: "M",
+        color: { dark: "#0B2545", light: "#FFFFFF" },
       });
 
-      const url = canvas.toDataURL("image/png");
+      // 2. Set up canvas
+      const canvas = document.createElement("canvas");
+      canvas.width = 794;
+      canvas.height = 1123;
+      const ctx = canvas.getContext("2d")!;
+
+      if (document.fonts?.ready) await document.fonts.ready;
+
+      const displayUrl = link.replace(/^https?:\/\//, "");
+
+      // White background
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, 794, 1123);
+
+      // Top navy banner
+      ctx.fillStyle = "#0B2545";
+      ctx.fillRect(0, 0, 794, 110);
+
+      // Business name
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = 'bold 32px "Hind Siliguri", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`${businessName} Internet`, 397, 58);
+
+      // Tagline gold
+      ctx.fillStyle = "#F39C12";
+      ctx.font = '18px "Hind Siliguri", sans-serif';
+      ctx.fillText("আপনার বিশ্বস্ত ইন্টারনেট সেবা", 397, 88);
+
+      // Main heading
+      ctx.fillStyle = "#0B2545";
+      ctx.font = 'bold 42px "Hind Siliguri", sans-serif';
+      ctx.fillText("ইন্টারনেট সমস্যা?", 397, 200);
+
+      // Subheading
+      ctx.fillStyle = "#64748B";
+      ctx.font = '20px "Hind Siliguri", sans-serif';
+      ctx.fillText("এখানে জানান — ২৪ ঘণ্টা", 397, 238);
+
+      // Gold underline
+      ctx.fillStyle = "#F39C12";
+      ctx.fillRect(297, 252, 200, 3);
+
+      // QR border box
+      const qrBoxSize = 280;
+      const qrBoxX = (794 - qrBoxSize - 32) / 2;
+      const qrBoxY = 285;
+      ctx.strokeStyle = "#0B2545";
+      ctx.lineWidth = 8;
+      const r = 16;
+      const x = qrBoxX, y = qrBoxY, w = qrBoxSize + 32, h = qrBoxSize + 32;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Draw QR image
+      const qrImage = new Image();
+      qrImage.src = qrDataUrl;
+      await new Promise<void>((resolve, reject) => {
+        qrImage.onload = () => resolve();
+        qrImage.onerror = () => reject(new Error("QR load failed"));
+      });
+      ctx.drawImage(qrImage, qrBoxX + 16, qrBoxY + 16, qrBoxSize, qrBoxSize);
+
+      // Scan text
+      ctx.fillStyle = "#0B2545";
+      ctx.font = 'bold 22px "Hind Siliguri", sans-serif';
+      ctx.fillText("মোবাইলে QR Scan করুন", 397, 655);
+
+      ctx.fillStyle = "#64748B";
+      ctx.font = '15px "Hind Siliguri", sans-serif';
+      ctx.fillText("অথবা লিংকে যান:", 397, 682);
+
+      ctx.fillStyle = "#2E86C1";
+      ctx.font = '15px "Sora", sans-serif';
+      ctx.fillText(displayUrl, 397, 706);
+
+      // Divider
+      ctx.fillStyle = "#E2E8F0";
+      ctx.fillRect(60, 728, 674, 1);
+
+      // How to
+      ctx.fillStyle = "#0B2545";
+      ctx.font = 'bold 20px "Hind Siliguri", sans-serif';
+      ctx.fillText("কীভাবে অভিযোগ করবেন:", 397, 765);
+
+      const steps = [
+        "১। QR scan করুন",
+        "২। সমস্যার ধরন বেছে নিন",
+        "৩। নাম ও ফোন নম্বর দিন",
+        "৪। Submit করুন",
+      ];
+      ctx.fillStyle = "#334155";
+      ctx.font = '17px "Hind Siliguri", sans-serif';
+      steps.forEach((step, i) => {
+        ctx.fillText(step, 397, 800 + i * 36);
+      });
+
+      // Success message
+      ctx.fillStyle = "#1A8A4A";
+      ctx.font = 'bold 18px "Hind Siliguri", sans-serif';
+      ctx.fillText("আমরা দ্রুত সমাধান করবো ✅", 397, 960);
+
+      // Helpline (optional)
+      if (helpline.trim()) {
+        ctx.fillStyle = "#0B2545";
+        ctx.font = 'bold 18px "Hind Siliguri", sans-serif';
+        ctx.fillText(`হেল্পলাইন: ${helpline}`, 397, 1000);
+      }
+
+      // Bottom gold strip
+      ctx.fillStyle = "#F39C12";
+      ctx.fillRect(0, 1043, 794, 80);
+
+      // Powered by left
+      ctx.fillStyle = "#0B2545";
+      ctx.textAlign = "left";
+      ctx.font = '13px "Hind Siliguri", sans-serif';
+      ctx.fillText("Powered by", 40, 1075);
+      ctx.font = 'bold 18px "Sora", sans-serif';
+      ctx.fillText("ISP Manager BD", 40, 1098);
+
+      // Website right
+      ctx.textAlign = "right";
+      ctx.font = '15px "Sora", sans-serif';
+      ctx.fillText("ispsolution.vercel.app", 754, 1090);
+
+      // Download
       const a = document.createElement("a");
-      a.href = url;
       a.download = `${savedSlug}-poster.png`;
+      a.href = canvas.toDataURL("image/png");
       a.click();
 
       toast({ title: "✅ ডাউনলোড সম্পন্ন!" });
@@ -254,9 +362,9 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
               </div>
 
               <div className="grid w-full grid-cols-2 gap-2">
-                <Button variant="outline" onClick={downloadPoster} disabled={downloading || !qrDataUrl}>
+                <Button variant="outline" onClick={downloadPoster} disabled={downloading}>
                   {downloading ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Download className="mr-1 h-4 w-4" />}
-                  QR ডাউনলোড
+                  পোস্টার ডাউনলোড
                 </Button>
                 <Button onClick={copyLink} className="bg-navy text-white hover:bg-navy/90">
                   <Copy className="mr-1 h-4 w-4" /> লিংক কপি
@@ -266,152 +374,6 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
 
             <div className="rounded-lg bg-secondary/60 p-3 text-xs leading-relaxed text-muted-foreground">
               💡 গ্রাহক এই QR scan করলে সরাসরি অভিযোগ ফর্মে যাবে। কোনো লগইন বা SMS লাগবে না।
-            </div>
-          </div>
-
-          {/* Hidden A4 poster for html2canvas — simple plain HTML + <img> QR */}
-          <div style={{ position: "fixed", left: "-10000px", top: 0, pointerEvents: "none" }} aria-hidden>
-            <div
-              ref={posterRef}
-              style={{
-                width: "794px",
-                height: "1123px",
-                background: "#ffffff",
-                fontFamily: "'Hind Siliguri', sans-serif",
-                color: "#0B2545",
-                position: "relative",
-                overflow: "hidden",
-                boxSizing: "border-box",
-              }}
-            >
-              {/* Top banner */}
-              <div
-                style={{
-                  height: "110px",
-                  background: "#0B2545",
-                  color: "#ffffff",
-                  textAlign: "center",
-                  padding: "22px 20px 0",
-                  boxSizing: "border-box",
-                }}
-              >
-                <div style={{ fontSize: "32px", fontWeight: 800, lineHeight: 1.15, color: "#ffffff" }}>
-                  {businessName} Internet
-                </div>
-                <div style={{ marginTop: "8px", fontSize: "16px", fontWeight: 600, color: "#F39C12" }}>
-                  আপনার বিশ্বস্ত ইন্টারনেট
-                </div>
-              </div>
-
-              {/* Body */}
-              <div style={{ padding: "44px 40px 0", textAlign: "center", boxSizing: "border-box" }}>
-                <div style={{ fontSize: "32px", fontWeight: 800, lineHeight: 1.2, color: "#0B2545" }}>
-                  ইন্টারনেট সমস্যা?
-                </div>
-                <div style={{ marginTop: "8px", fontSize: "18px", color: "#64748b" }}>
-                  এখানে জানান — ২৪ ঘণ্টা
-                </div>
-                <div style={{ width: "80px", height: "3px", margin: "14px auto 0", borderRadius: "2px", background: "#F39C12" }} />
-
-                {/* QR as plain <img> — html2canvas captures this reliably */}
-                <div style={{ margin: "32px 0 20px", textAlign: "center" }}>
-                  <div
-                    style={{
-                      display: "inline-block",
-                      padding: "12px",
-                      border: "8px solid #0B2545",
-                      borderRadius: "12px",
-                      background: "#ffffff",
-                      boxSizing: "border-box",
-                    }}
-                  >
-                    {qrDataUrl && (
-                      <img
-                        src={qrDataUrl}
-                        alt="QR"
-                        width={280}
-                        height={280}
-                        style={{ display: "block", width: "280px", height: "280px" }}
-                      />
-                    )}
-                  </div>
-                </div>
-
-                <div style={{ fontSize: "18px", fontWeight: 700, color: "#0B2545", marginBottom: "6px" }}>
-                  মোবাইলে QR Scan করুন
-                </div>
-                <div style={{ fontSize: "13px", color: "#64748b", marginBottom: "4px" }}>অথবা লিংকে যান:</div>
-                <div
-                  style={{
-                    wordBreak: "break-all",
-                    fontFamily: "Sora, sans-serif",
-                    fontSize: "15px",
-                    fontWeight: 700,
-                    color: "#2E86C1",
-                    marginBottom: "26px",
-                  }}
-                >
-                  {link.replace(/^https?:\/\//, "")}
-                </div>
-
-                <div style={{ width: "60%", height: "1px", margin: "0 auto 20px", background: "#E2E8F0" }} />
-
-                <div style={{ fontSize: "17px", fontWeight: 700, color: "#0B2545", marginBottom: "12px" }}>
-                  কীভাবে অভিযোগ করবেন:
-                </div>
-                <div style={{ display: "inline-block", textAlign: "left", fontSize: "15px", lineHeight: 2, color: "#1e293b" }}>
-                  <div>১। QR scan করুন</div>
-                  <div>২। সমস্যার ধরন বেছে নিন</div>
-                  <div>৩। নাম ও ফোন নম্বর দিন</div>
-                  <div>৪। Submit করুন</div>
-                </div>
-
-                {helpline.trim() && (
-                  <div style={{ marginTop: "22px", fontSize: "17px", fontWeight: 700, color: "#0B2545" }}>
-                    হেল্পলাইন: <span style={{ fontFamily: "Sora, sans-serif" }}>{helpline}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Bottom strip — explicit two columns */}
-              <div
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: "64px",
-                  background: "#F39C12",
-                }}
-              >
-                <div
-                  style={{
-                    position: "absolute",
-                    left: "32px",
-                    top: "12px",
-                    width: "300px",
-                    lineHeight: 1.2,
-                  }}
-                >
-                  <div style={{ fontSize: "11px", fontWeight: 600, color: "#0B2545" }}>Powered by</div>
-                  <div style={{ marginTop: "2px", fontSize: "16px", fontWeight: 800, color: "#0B2545" }}>ISP Manager BD</div>
-                </div>
-                <div
-                  style={{
-                    position: "absolute",
-                    right: "32px",
-                    top: "22px",
-                    width: "260px",
-                    textAlign: "right",
-                    fontFamily: "Sora, sans-serif",
-                    fontSize: "13px",
-                    fontWeight: 700,
-                    color: "#0B2545",
-                  }}
-                >
-                  ispsolution.vercel.app
-                </div>
-              </div>
             </div>
           </div>
         </>

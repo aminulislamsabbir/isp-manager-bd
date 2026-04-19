@@ -1,59 +1,62 @@
 
-সমস্যাটা এখন পরিষ্কার: poster পুরোটা render হচ্ছে, কিন্তু QR block-এর ভিতরের QR graphic `html2canvas`-এ reliably capture হচ্ছে না। তাই current issue `layout` না, specific করে `QR rendering pipeline` fragile হয়ে গেছে।
 
-Do I know what the issue is? Yes.
+## Super Admin Panel Plan
 
-আসল সমস্যা:
-- `src/components/dashboard/ComplaintLinkCard.tsx`-এ poster-এর ভিতরে QR component (`QRCodeSVG`) directly render করা হচ্ছে
-- তারপর `html2canvas` hidden/off-screen poster capture করছে
-- এই nested QR component capture stage-এ drop হয়ে blank box হয়ে যাচ্ছে
-- user যেহেতু simple রাখতে বলেছে, fancy poster logic কমিয়ে robust render path নিতে হবে
+A new gated `/superadmin` route only accessible to `ai.sabbir.dev@gmail.com`, plus a subtle entry link from the main dashboard navbar for that same user.
 
-## Plan
+### Access control
+- Client-side gate inside the page: on mount, check `useAuth().user?.email`. If not `ai.sabbir.dev@gmail.com` → `navigate("/dashboard", { replace: true })`. While loading → show "লোড হচ্ছে...".
+- Note: this is UI gating only. Real data protection still comes from Supabase RLS — the existing policies already restrict each ISP owner to their own complaints/profiles. So a non-admin who manually visits `/superadmin` won't actually see other ISPs' data even before the redirect fires.
+- **Caveat the user should know**: current RLS lets each user read only their own `profiles` row and their own `complaints`. The Super Admin needs to read **all** rows. Without a backend change, the admin's queries will return only their own row too. To make this work properly we'll add a tiny backend piece (see "Backend" below).
 
-1. `src/components/dashboard/ComplaintLinkCard.tsx`-এ poster design simplify করবো  
-   - extra fragile decoration/icon কমাবো  
-   - plain header, heading, QR area, link text, steps, bottom strip রাখবো  
-   - goal: printable but simple A4 poster
+### Files to create
 
-2. Poster-এর ভিতরে direct `QRCodeSVG` / complex QR component আর রাখবো না  
-   - instead QR-কে আগে real image/data URL বানানো হবে  
-   - তারপর poster-এ normal `<img>` হিসেবে বসানো হবে  
-   - `html2canvas` plain image অনেক বেশি reliably capture করে
+1. `src/pages/SuperAdmin.tsx` — the new page.
+2. `src/components/superadmin/StatsCards.tsx` — 4 stat cards (মোট ISP / মোট অভিযোগ / আজকের নতুন / MRR "শীঘ্রই").
+3. `src/components/superadmin/IspClientList.tsx` — table of all ISPs (business_name, slug, email, joined date, complaint count, "Free MVP" badge). Empty state: 📭 "এখনো কোনো ISP যোগ দেয়নি".
+4. `src/components/superadmin/AllComplaintsTable.tsx` — last 20 complaints across all ISPs, newest first, with colored category + status badges.
+5. `src/components/superadmin/SuperAdminComingSoon.tsx` — 3 dashed cards (Subscription Management, Revenue Analytics, Announcements — all "Phase 4"), reusing the same visual pattern as `ComingSoonCards.tsx`.
 
-3. QR source stable করবো  
-   - visible QR canvas বা dedicated hidden QR canvas থেকে QR image data নেওয়া হবে  
-   - slug/link change হলে QR image refresh হবে  
-   - download click-এর আগে ensure করা হবে QR image ready আছে
+### Files to edit
 
-4. `downloadPoster()` flow simplify করবো  
-   - toast: “পোস্টার তৈরি হচ্ছে...”  
-   - font ready + one render tick wait  
-   - poster capture  
-   - filename `[slug]-poster.png`  
-   - success toast unchanged
+- `src/App.tsx` — add `<Route path="/superadmin" element={<SuperAdmin />} />` above the catch-all.
+- `src/pages/Dashboard.tsx` — in the top navbar, conditionally show a subtle "⚙ Super Admin" link → `/superadmin` only when `user.email === "ai.sabbir.dev@gmail.com"`.
 
-5. Hidden poster structure safer করবো  
-   - fixed A4 size থাকবে: `794x1123`  
-   - off-screen rendering থাকবে, but poster content হবে plain HTML + `<img>`  
-   - no dependency on html2canvas capturing nested QR SVG/canvas internals
+### Backend (required for the page to actually show cross-ISP data)
 
-## কেন এটা সঠিক fix
+Current RLS blocks the admin from seeing other users' rows. We'll add **two SECURITY DEFINER RPCs** + a **role check** that only return data when the caller is the platform admin:
 
-- blank QR-এর root cause এড়ানো যাবে
-- design “simple” থাকবে
-- same business name, same slug URL, same download UX থাকবে
-- scanযোগ্য QR reliably PNG-তে আসবে
+1. New enum + table:
+   - `create type app_role as enum ('admin', 'user');`
+   - `public.user_roles (id, user_id, role)` with RLS enabled.
+2. `public.has_role(_user_id uuid, _role app_role) returns boolean` (SECURITY DEFINER, stable).
+3. Seed: insert one row giving the `admin` role to the user whose email is `ai.sabbir.dev@gmail.com` (looked up from `auth.users` in the migration).
+4. Three SECURITY DEFINER functions, each guarded by `if not has_role(auth.uid(), 'admin') then raise exception 'forbidden'; end if;`:
+   - `admin_list_isps()` → returns `business_name, slug, email, created_at, complaint_count` (joins `profiles` + `isp_settings` + `auth.users.email` + count from `complaints`).
+   - `admin_list_complaints(_limit int)` → returns last N complaints joined with their ISP slug.
+   - `admin_platform_stats()` → returns `total_isps, total_complaints, today_complaints`.
 
-## Scope
+The frontend will call these with `supabase.rpc('admin_list_isps')` etc. This keeps RLS strict everywhere else and only opens cross-tenant access through audited admin RPCs.
 
-- শুধু `src/components/dashboard/ComplaintLinkCard.tsx`
-- no DB/auth changes
-- no unrelated dashboard changes
+### UI / styling notes
 
-## Verify after implementation
+- Reuse existing tokens: `bg-navy`, `text-gold`, `bg-secondary/40` page bg (matches dashboard).
+- Tables: white card, `rounded-[14px]`, navy header row with white text, alternating `bg-white` / `bg-[#F8FAFC]`, hover `bg-blue-50`, row height ~52px.
+- Stats cards: navy / brandblue / gold / muted-gray for MRR (faded). Use existing `Card` primitive.
+- Bangla date formatting: reuse `banglaDate()` from `src/lib/bangla.ts`.
+- Status badge colors: `new` → blue, `in_progress` → gold, `resolved` → success green.
+- Coming-soon cards: copy structure from `src/components/dashboard/ComingSoonCards.tsx`, swap content + use "Phase 4" badge.
 
-- `QR ডাউনলোড` দিলে QR image visible আসে
-- downloaded PNG থেকে QR scan করলে `/c/{slug}` open হয়
-- business name + link + bottom strip ঠিক থাকে
-- blank box আর আসে না
+### Out of scope (explicitly untouched)
+
+- `/dashboard`, `/dashboard/complaints`, `/c/{slug}` pages
+- Auth flow (`useAuth`, Login, Signup)
+- Supabase client config
+- Existing RLS on `profiles`, `complaints`, `isp_settings` — only **adds** new tables/functions, never modifies existing policies
+
+### Verification after build
+
+- Log in as `ai.sabbir.dev@gmail.com` → "⚙ Super Admin" link appears in dashboard navbar → `/superadmin` loads with real numbers.
+- Log in as any other user → `/superadmin` redirects to `/dashboard`, no admin link visible.
+- Tables show all ISPs and last 20 complaints across the platform.
+

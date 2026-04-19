@@ -106,12 +106,19 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
   const downloadPoster = async () => {
     if (!posterRef.current) return;
     setDownloading(true);
-    toast({ title: "ডাউনলোড হচ্ছে..." });
+    toast({ title: "পোস্টার তৈরি হচ্ছে..." });
     try {
+      // Ensure fonts are loaded and QR canvas is painted
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      await new Promise((r) => setTimeout(r, 150));
       const canvas = await html2canvas(posterRef.current, {
         scale: 2,
         backgroundColor: "#ffffff",
         useCORS: true,
+        windowWidth: 794,
+        windowHeight: 1123,
       });
       const url = canvas.toDataURL("image/png");
       const a = document.createElement("a");
@@ -238,27 +245,30 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
                 background: "#ffffff",
                 fontFamily: "'Hind Siliguri', sans-serif",
                 color: "#0B2545",
-                display: "flex",
-                flexDirection: "column",
+                display: "block",
+                position: "relative",
+                boxSizing: "border-box",
               }}
             >
               {/* TOP BANNER */}
               <div
                 style={{
-                  height: "90px",
+                  height: "104px",
                   background: "#0B2545",
                   color: "#ffffff",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  padding: "0 20px",
+                  display: "block",
+                  textAlign: "center",
+                  padding: "18px 20px 0",
+                  boxSizing: "border-box",
                 }}
               >
-                <div style={{ fontSize: "30px", fontWeight: 800, lineHeight: 1.1 }}>
-                  ⚡ {businessName} Internet
+                <div style={{ fontSize: "30px", fontWeight: 800, lineHeight: 1.15, color: "#ffffff" }}>
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="#F39C12" style={{ display: "inline-block", verticalAlign: "-4px", marginRight: "6px" }}>
+                    <path d="M13 2L4.5 13h6L9 22l8.5-11h-6L13 2z" />
+                  </svg>
+                  {businessName} Internet
                 </div>
-                <div style={{ fontSize: "14px", color: "#F39C12", marginTop: "4px", fontWeight: 600 }}>
+                <div style={{ fontSize: "15px", color: "#F39C12", marginTop: "8px", fontWeight: 600, display: "block" }}>
                   আপনার বিশ্বস্ত ইন্টারনেট
                 </div>
               </div>
@@ -266,85 +276,115 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
               {/* CENTER SECTION */}
               <div
                 style={{
-                  flex: 1,
-                  padding: "40px",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
+                  padding: "36px 40px 0",
+                  display: "block",
                   textAlign: "center",
+                  boxSizing: "border-box",
                 }}
               >
-                <h1 style={{ fontSize: "28px", fontWeight: 800, margin: "8px 0 6px", color: "#0B2545" }}>
+                <div style={{ fontSize: "30px", fontWeight: 800, color: "#0B2545", lineHeight: 1.2, marginBottom: "6px" }}>
                   ইন্টারনেট সমস্যা?
-                </h1>
-                <p style={{ fontSize: "16px", color: "#64748b", margin: 0 }}>
+                </div>
+                <div style={{ fontSize: "16px", color: "#64748b", marginBottom: "10px" }}>
                   এখানে জানান — ২৪ ঘণ্টা
-                </p>
+                </div>
+                <div style={{ width: "80px", height: "3px", background: "#F39C12", margin: "0 auto", borderRadius: "2px" }} />
 
                 {/* QR BOX */}
-                <div
-                  style={{
-                    border: "8px solid #0B2545",
-                    padding: "16px",
-                    borderRadius: "12px",
-                    background: "#ffffff",
-                    margin: "28px 0",
-                  }}
-                >
-                  <QRCodeCanvas value={link} size={240} />
+                <div style={{ display: "block", textAlign: "center", margin: "26px 0 18px" }}>
+                  <div
+                    style={{
+                      display: "inline-block",
+                      border: "8px solid #0B2545",
+                      padding: "16px",
+                      borderRadius: "12px",
+                      background: "#ffffff",
+                    }}
+                  >
+                    <QRCodeCanvas value={link} size={240} />
+                  </div>
                 </div>
 
-                <p style={{ fontSize: "16px", color: "#0B2545", fontWeight: 600, margin: "0 0 10px" }}>
-                  📱 মোবাইলে QR Scan করুন
-                </p>
-                <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 4px" }}>
+                <div style={{ fontSize: "16px", color: "#0B2545", fontWeight: 700, marginBottom: "8px" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0B2545" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-block", verticalAlign: "-3px", marginRight: "6px" }}>
+                    <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                  </svg>
+                  মোবাইলে QR Scan করুন
+                </div>
+                <div style={{ fontSize: "13px", color: "#64748b", marginBottom: "4px" }}>
                   অথবা লিংকে যান:
-                </p>
-                <p style={{ fontSize: "13px", color: "#2E86C1", fontWeight: 700, margin: "0 0 24px", wordBreak: "break-all" }}>
+                </div>
+                <div style={{ fontSize: "14px", color: "#2E86C1", fontWeight: 700, marginBottom: "22px", wordBreak: "break-all", fontFamily: "Sora, sans-serif" }}>
                   {link.replace(/^https?:\/\//, "")}
-                </p>
+                </div>
 
-                <div style={{ width: "60%", height: "1px", background: "#E2E8F0", margin: "4px 0 20px" }} />
+                <div style={{ width: "60%", height: "1px", background: "#E2E8F0", margin: "0 auto 18px" }} />
 
-                <p style={{ fontSize: "15px", fontWeight: 700, color: "#0B2545", margin: "0 0 12px" }}>
+                <div style={{ fontSize: "16px", fontWeight: 700, color: "#0B2545", marginBottom: "10px" }}>
                   কীভাবে অভিযোগ করবেন:
-                </p>
-                <div style={{ fontSize: "14px", lineHeight: 1.9, color: "#1e293b", textAlign: "left" }}>
+                </div>
+                <div style={{ fontSize: "14px", lineHeight: 1.9, color: "#1e293b", display: "inline-block", textAlign: "left" }}>
                   <div>① QR scan করুন</div>
                   <div>② সমস্যার ধরন বেছে নিন</div>
                   <div>③ নাম ও ফোন নম্বর দিন</div>
                   <div>④ Submit করুন</div>
                 </div>
 
-                <p style={{ fontSize: "15px", fontWeight: 700, color: "#1A8A4A", marginTop: "20px" }}>
-                  আমরা দ্রুত সমাধান করবো ✅
-                </p>
+                <div style={{ fontSize: "16px", fontWeight: 700, color: "#1A8A4A", marginTop: "18px" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A8A4A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-block", verticalAlign: "-3px", marginRight: "6px" }}>
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  আমরা দ্রুত সমাধান করবো
+                </div>
 
                 {helpline.trim() && (
-                  <p style={{ fontSize: "15px", fontWeight: 700, color: "#0B2545", marginTop: "14px" }}>
-                    📞 হেল্পলাইন:{" "}
+                  <div style={{ fontSize: "16px", fontWeight: 700, color: "#0B2545", marginTop: "14px" }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B2545" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-block", verticalAlign: "-2px", marginRight: "6px" }}>
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.37 1.9.72 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.35 1.85.59 2.81.72A2 2 0 0 1 22 16.92z" />
+                    </svg>
+                    হেল্পলাইন:{" "}
                     <span style={{ fontFamily: "Sora, sans-serif" }}>{helpline}</span>
-                  </p>
+                  </div>
                 )}
               </div>
 
-              {/* BOTTOM STRIP */}
+              {/* BOTTOM STRIP — absolute positioned columns to guarantee layout */}
               <div
                 style={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
                   height: "64px",
                   background: "#F39C12",
                   color: "#0B2545",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "0 32px",
                 }}
               >
-                <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
-                  <span style={{ fontSize: "11px", fontWeight: 600 }}>Powered by</span>
-                  <span style={{ fontSize: "15px", fontWeight: 800 }}>ISP Manager BD</span>
+                <div
+                  style={{
+                    position: "absolute",
+                    left: "32px",
+                    top: "12px",
+                    width: "300px",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  <div style={{ fontSize: "11px", fontWeight: 600, color: "#0B2545" }}>Powered by</div>
+                  <div style={{ fontSize: "16px", fontWeight: 800, color: "#0B2545", marginTop: "2px" }}>ISP Manager BD</div>
                 </div>
-                <div style={{ fontSize: "12px", fontWeight: 700 }}>
+                <div
+                  style={{
+                    position: "absolute",
+                    right: "32px",
+                    top: "22px",
+                    width: "260px",
+                    fontSize: "13px",
+                    fontWeight: 700,
+                    color: "#0B2545",
+                    textAlign: "right",
+                    fontFamily: "Sora, sans-serif",
+                  }}
+                >
                   ispsolution.vercel.app
                 </div>
               </div>

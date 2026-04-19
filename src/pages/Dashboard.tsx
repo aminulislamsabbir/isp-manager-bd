@@ -10,7 +10,10 @@ import RecentComplaints, {
 } from "@/components/dashboard/RecentComplaints";
 import ComingSoonCards from "@/components/dashboard/ComingSoonCards";
 import { banglaDate } from "@/lib/bangla";
-import { LogOut } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
+import { Link } from "react-router-dom";
+
+const ADMIN_EMAIL = "ai.sabbir.dev@gmail.com";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -112,6 +115,15 @@ const Dashboard = () => {
             <span className="text-gold">Manager BD</span>
           </div>
           <div className="flex items-center gap-3">
+            {user.email === ADMIN_EMAIL && (
+              <Link
+                to="/superadmin"
+                className="hidden sm:inline-flex items-center gap-1 text-xs text-gold hover:text-gold/80 transition-colors"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                Super Admin
+              </Link>
+            )}
             <span className="hidden sm:inline text-xs text-white/60 truncate max-w-[200px]">
               {user.email}
             </span>

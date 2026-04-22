@@ -37,7 +37,7 @@ const Dashboard = () => {
 
         setStats({
           total: statsData.total || 0,
-          today: 0, // TODO: add today count to backend if needed
+          today: statsData.today || 0,
           open: (statsData.new || 0) + (statsData.in_progress || 0),
         });
 

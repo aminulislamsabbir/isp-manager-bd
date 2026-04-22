@@ -118,9 +118,23 @@ router.get('/stats', requireAuth, async (req: AuthRequest, res) => {
       where: { owner: { firebaseUid: uid } },
       _count: true
     });
+
+    // Calculate start of today in Bangladesh timezone (UTC+6)
+    const now = new Date();
+    const bdOffset = 6 * 60 * 60 * 1000; // UTC+6 in ms
+    const bdNow = new Date(now.getTime() + bdOffset);
+    const startOfDayBD = new Date(Date.UTC(bdNow.getUTCFullYear(), bdNow.getUTCMonth(), bdNow.getUTCDate()) - bdOffset);
+
+    const todayCount = await prisma.complaint.count({
+      where: {
+        owner: { firebaseUid: uid },
+        createdAt: { gte: startOfDayBD }
+      }
+    });
     
     const stats = {
       total: counts.reduce((acc, curr) => acc + curr._count, 0),
+      today: todayCount,
       new: counts.find(c => c.status === 'new')?._count || 0,
       in_progress: counts.find(c => c.status === 'in_progress')?._count || 0,
       resolved: counts.find(c => c.status === 'resolved')?._count || 0,

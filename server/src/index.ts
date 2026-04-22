@@ -12,11 +12,16 @@ import adminRoutes from './routes/admin.routes';
 
 dotenv.config();
 
-// Initialize Firebase Admin
-const serviceAccountPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH || './firebase-service-account.json';
-const serviceAccount = JSON.parse(
-  fs.readFileSync(path.resolve(__dirname, '..', serviceAccountPath), 'utf-8')
-);
+// Initialize Firebase Admin — supports env var (Railway) or file (local dev)
+let serviceAccount: admin.ServiceAccount;
+if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+  serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+} else {
+  const serviceAccountPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH || './firebase-service-account.json';
+  serviceAccount = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, '..', serviceAccountPath), 'utf-8')
+  );
+}
 
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount)

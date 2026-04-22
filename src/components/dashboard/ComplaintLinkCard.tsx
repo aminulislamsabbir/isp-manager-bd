@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import QRCode from "qrcode";
-import { supabase } from "@/integrations/supabase/client";
+import { ispApi } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,17 +32,20 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase
-      .from("isp_settings")
-      .select("slug, business_name")
-      .eq("owner_id", userId)
-      .maybeSingle()
-      .then(({ data }) => {
+    ispApi.getSettings()
+      .then((data) => {
         if (data) {
           setSlug(data.slug);
-          setBusinessName(data.business_name);
+          setBusinessName(data.businessName);
           setSavedSlug(data.slug);
         } else if (defaultBusinessName) {
+          setBusinessName(defaultBusinessName);
+          setSlug(slugify(defaultBusinessName));
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        if (defaultBusinessName) {
           setBusinessName(defaultBusinessName);
           setSlug(slugify(defaultBusinessName));
         }
@@ -72,27 +75,20 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
     }
 
     setSaving(true);
-    const { error } = await supabase.from("isp_settings").upsert(
-      {
-        owner_id: userId,
-        slug: cleanSlug,
-        business_name: businessName.trim(),
-      },
-      { onConflict: "owner_id" }
-    );
-    setSaving(false);
-
-    if (error) {
+    try {
+      await ispApi.upsertSettings({ slug: cleanSlug, businessName: businessName.trim() });
+      setSavedSlug(cleanSlug);
+      toast({ title: "✅ সংরক্ষণ হয়েছে" });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "সংরক্ষণ ব্যর্থ";
       toast({
         title: "সংরক্ষণ ব্যর্থ",
-        description: error.message.includes("duplicate") ? "এই slug ইতিমধ্যে ব্যবহার হয়েছে" : error.message,
+        description: message.includes("Slug") ? "এই slug ইতিমধ্যে ব্যবহার হয়েছে" : message,
         variant: "destructive",
       });
-      return;
+    } finally {
+      setSaving(false);
     }
-
-    setSavedSlug(cleanSlug);
-    toast({ title: "✅ সংরক্ষণ হয়েছে" });
   };
 
   const copyLink = async () => {
@@ -263,8 +259,9 @@ const ComplaintLinkCard = ({ userId, defaultBusinessName }: Props) => {
       a.click();
 
       toast({ title: "✅ ডাউনলোড সম্পন্ন!" });
-    } catch (e: any) {
-      toast({ title: "ডাউনলোড ব্যর্থ", description: e?.message, variant: "destructive" });
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "ডাউনলোড ব্যর্থ";
+      toast({ title: "ডাউনলোড ব্যর্থ", description: message, variant: "destructive" });
     } finally {
       setDownloading(false);
     }

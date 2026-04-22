@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AppRole {
+  admin
+  user
+}
+
+model User {
+  id          String       @id @default(uuid())
+  firebaseUid String       @unique @map("firebase_uid")
+  phone       String       @unique
+  fullName    String?      @map("full_name")
+  ispName     String?      @map("isp_name")
+  role        AppRole      @default(user)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  ispSettings IspSettings?
+  complaints  Complaint[]
+
+  @@map("users")
+}
+
+model IspSettings {
+  id           String   @id @default(uuid())
+  userId       String   @unique @map("user_id")
+  slug         String   @unique
+  businessName String   @map("business_name")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  complaints Complaint[]
+
+  @@map("isp_settings")
+}
+
+model Complaint {
+  id           String   @id @default(uuid())
+  ispOwnerId   String   @map("isp_owner_id")
+  ticketNumber String   @unique @map("ticket_number")
+  customerName String   @map("customer_name")
+  phone        String
+  areaName     String?  @map("area_name")
+  buildingName String?  @map("building_name")
+  category     String
+  description  String
+  imageUrl     String?  @map("image_url")
+  status       String   @default("new")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  owner      User        @relation(fields: [ispOwnerId], references: [id], onDelete: Cascade)
+  ispSettings IspSettings? @relation(fields: [ispSettingsId], references: [id])
+  ispSettingsId String?    @map("isp_settings_id")
+
+  @@index([ispOwnerId, createdAt(sort: Desc)])
+  @@index([ticketNumber])
+  @@map("complaints")
+}

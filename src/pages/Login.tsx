@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { z } from "zod";
-import { Eye, EyeOff } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { ConfirmationResult } from "firebase/auth";
+import { Phone, ArrowRight, ShieldCheck } from "lucide-react";
+import { setupRecaptcha, sendOtp, verifyOtp } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,42 +10,71 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 
-const schema = z.object({
-  email: z.string().trim().email("সঠিক ইমেইল দিন").max(255),
-  password: z.string().min(1, "পাসওয়ার্ড দিন").max(72),
-});
-
 const Login = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, loading: authLoading } = useAuth();
+  const { user, hasProfile, loading: authLoading } = useAuth();
+  const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [otpCode, setOtpCode] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [form, setForm] = useState({ email: "", password: "" });
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const recaptchaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     document.title = "লগইন — ISP Manager BD";
-    if (!authLoading && user) navigate("/dashboard", { replace: true });
-  }, [user, authLoading, navigate]);
+    if (!authLoading && user) {
+      if (hasProfile) {
+        navigate("/dashboard", { replace: true });
+      } else {
+        navigate("/signup", { replace: true });
+      }
+    }
+  }, [user, hasProfile, authLoading, navigate]);
 
-  const onSubmit = async (e: React.FormEvent) => {
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = schema.safeParse(form);
-    if (!parsed.success) {
-      toast({ title: "ত্রুটি", description: parsed.error.errors[0].message, variant: "destructive" });
+
+    if (!phoneNumber || phoneNumber.length < 11) {
+      toast({ title: "ত্রুটি", description: "সঠিক ফোন নম্বর দিন (১১ ডিজিট)", variant: "destructive" });
       return;
     }
+
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: parsed.data.email,
-      password: parsed.data.password,
-    });
-    setLoading(false);
-    if (error) {
-      toast({ title: "লগইন ব্যর্থ", description: error.message, variant: "destructive" });
+    try {
+      const recaptchaVerifier = setupRecaptcha("recaptcha-container");
+      const result = await sendOtp(phoneNumber, recaptchaVerifier);
+      setConfirmationResult(result);
+      setStep("otp");
+      toast({ title: "OTP পাঠানো হয়েছে", description: `${phoneNumber} নম্বরে কোড পাঠানো হয়েছে` });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "OTP পাঠানো যায়নি";
+      toast({ title: "ত্রুটি", description: message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!otpCode || otpCode.length !== 6) {
+      toast({ title: "ত্রুটি", description: "৬ ডিজিটের OTP কোড দিন", variant: "destructive" });
       return;
     }
-    navigate("/dashboard", { replace: true });
+
+    setLoading(true);
+    try {
+      await verifyOtp(confirmationResult!, otpCode);
+      // useAuth hook will automatically detect the state change
+      // and redirect based on profile existence
+      toast({ title: "সফল!", description: "সফলভাবে লগইন হয়েছে" });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "ভুল OTP কোড";
+      toast({ title: "ভেরিফিকেশন ব্যর্থ", description: message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -56,39 +85,71 @@ const Login = () => {
           <CardTitle className="text-2xl">
             <span className="text-gold">লগইন</span> করুন
           </CardTitle>
-          <p className="text-sm text-muted-foreground">আপনার ড্যাশবোর্ডে প্রবেশ করুন</p>
+          <p className="text-sm text-muted-foreground">
+            {step === "phone" ? "আপনার ফোন নম্বর দিন" : "OTP কোড দিন"}
+          </p>
         </CardHeader>
         <CardContent>
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">ইমেইল</Label>
-              <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">পাসওয়ার্ড</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  required
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  aria-label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখান"}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+          {step === "phone" ? (
+            <form onSubmit={handleSendOtp} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="phone">ফোন নম্বর</Label>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="phone"
+                    type="tel"
+                    placeholder="01XXXXXXXXX"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    required
+                    className="pl-10"
+                    maxLength={11}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">বাংলাদেশের ১১ ডিজিটের মোবাইল নম্বর দিন</p>
               </div>
-            </div>
-            <Button type="submit" disabled={loading} className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold">
-              {loading ? "অপেক্ষা করুন..." : "লগইন"}
-            </Button>
-          </form>
+              <Button type="submit" disabled={loading} className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold">
+                {loading ? "অপেক্ষা করুন..." : (
+                  <>OTP পাঠান <ArrowRight className="ml-2 h-4 w-4" /></>
+                )}
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="otp">OTP কোড</Label>
+                <div className="relative">
+                  <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="otp"
+                    type="text"
+                    placeholder="XXXXXX"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
+                    required
+                    className="pl-10 text-center tracking-widest text-lg"
+                    maxLength={6}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">{phoneNumber} নম্বরে পাঠানো ৬ ডিজিটের কোড দিন</p>
+              </div>
+              <Button type="submit" disabled={loading} className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold">
+                {loading ? "যাচাই করা হচ্ছে..." : "ভেরিফাই করুন"}
+              </Button>
+              <button
+                type="button"
+                onClick={() => { setStep("phone"); setOtpCode(""); }}
+                className="w-full text-sm text-muted-foreground hover:text-foreground"
+              >
+                অন্য নম্বর ব্যবহার করুন
+              </button>
+            </form>
+          )}
+
+          {/* Invisible reCAPTCHA container */}
+          <div id="recaptcha-container" ref={recaptchaRef}></div>
+
           <p className="mt-6 text-center text-sm text-muted-foreground">
             নতুন?{" "}
             <Link to="/signup" className="text-primary font-medium hover:underline">Free Trial শুরু করুন</Link>

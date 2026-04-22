@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { complaintsApi } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -53,6 +53,8 @@ const FILTERS = [
   { value: "resolved", label: "সমাধান হয়েছে" },
 ];
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:4000';
+
 const Complaints = () => {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
@@ -69,54 +71,46 @@ const Complaints = () => {
   useEffect(() => {
     if (!user) return;
     const load = async () => {
-      const { data, error } = await supabase
-        .from("complaints")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) {
-        toast({ title: "লোড করা যায়নি", description: error.message, variant: "destructive" });
-      } else {
-        setItems(data || []);
+      try {
+        const data = await complaintsApi.list();
+        // Map camelCase backend response to snake_case for UI compatibility
+        const mapped = (data || []).map((c: Record<string, unknown>) => ({
+          id: c.id,
+          ticket_number: c.ticketNumber,
+          customer_name: c.customerName,
+          phone: c.phone,
+          category: c.category,
+          description: c.description,
+          image_url: c.imageUrl ? `${API_BASE}${c.imageUrl}` : null,
+          status: c.status,
+          created_at: c.createdAt,
+          area_name: c.areaName,
+          building_name: c.buildingName,
+        }));
+        setItems(mapped);
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : "লোড করা যায়নি";
+        toast({ title: "লোড করা যায়নি", description: message, variant: "destructive" });
       }
       setLoading(false);
     };
     load();
 
-    const channel = supabase
-      .channel("complaints-changes")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "complaints" },
-        (payload) => {
-          setItems((prev) => [payload.new as Complaint, ...prev]);
-          toast({ title: "🔔 নতুন অভিযোগ এসেছে!", description: (payload.new as Complaint).customer_name });
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "complaints" },
-        (payload) => {
-          setItems((prev) =>
-            prev.map((c) => (c.id === (payload.new as Complaint).id ? (payload.new as Complaint) : c))
-          );
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    // Poll every 30 seconds instead of Supabase realtime
+    const interval = setInterval(load, 30000);
+    return () => clearInterval(interval);
   }, [user, toast]);
 
   const updateStatus = async (id: string, status: string) => {
     const prev = items;
     setItems((curr) => curr.map((c) => (c.id === id ? { ...c, status } : c)));
-    const { error } = await supabase.from("complaints").update({ status }).eq("id", id);
-    if (error) {
-      setItems(prev);
-      toast({ title: "আপডেট করা যায়নি", description: error.message, variant: "destructive" });
-    } else {
+    try {
+      await complaintsApi.updateStatus(id, status);
       toast({ title: "✅ স্ট্যাটাস আপডেট হয়েছে" });
+    } catch (error: unknown) {
+      setItems(prev);
+      const message = error instanceof Error ? error.message : "আপডেট করা যায়নি";
+      toast({ title: "আপডেট করা যায়নি", description: message, variant: "destructive" });
     }
   };
 

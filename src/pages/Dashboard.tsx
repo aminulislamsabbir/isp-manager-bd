@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { complaintsApi } from "@/lib/api";
 import ComplaintLinkCard from "@/components/dashboard/ComplaintLinkCard";
 import StatusBanner from "@/components/dashboard/StatusBanner";
 import RecentComplaints, {
@@ -13,12 +13,9 @@ import { banglaDate } from "@/lib/bangla";
 import { LogOut, Settings } from "lucide-react";
 import { Link } from "react-router-dom";
 
-const ADMIN_EMAIL = "ai.sabbir.dev@gmail.com";
-
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { user, loading, signOut } = useAuth();
-  const [profileName, setProfileName] = useState<string | undefined>();
+  const { user, profile, loading, signOut, isSuperAdmin } = useAuth();
   const [stats, setStats] = useState({ total: 0, today: 0, open: 0 });
   const [recent, setRecent] = useState<RecentComplaint[]>([]);
   const [recentLoading, setRecentLoading] = useState(true);
@@ -29,68 +26,43 @@ const Dashboard = () => {
   }, [user, loading, navigate]);
 
   useEffect(() => {
-    if (!user) return;
-    supabase
-      .from("profiles")
-      .select("isp_name")
-      .eq("id", user.id)
-      .maybeSingle()
-      .then(({ data }) => setProfileName(data?.isp_name ?? undefined));
-  }, [user]);
-
-  useEffect(() => {
-    if (!user) return;
+    if (!user || !profile) return;
     const load = async () => {
       setRecentLoading(true);
-      const startOfDay = new Date();
-      startOfDay.setHours(0, 0, 0, 0);
+      try {
+        const [statsData, complaintsData] = await Promise.all([
+          complaintsApi.stats(),
+          complaintsApi.list(),
+        ]);
 
-      const [totalRes, todayRes, openRes, recentRes] = await Promise.all([
-        supabase
-          .from("complaints")
-          .select("id", { count: "exact", head: true })
-          .eq("isp_owner_id", user.id),
-        supabase
-          .from("complaints")
-          .select("id", { count: "exact", head: true })
-          .eq("isp_owner_id", user.id)
-          .gte("created_at", startOfDay.toISOString()),
-        supabase
-          .from("complaints")
-          .select("id", { count: "exact", head: true })
-          .eq("isp_owner_id", user.id)
-          .in("status", ["new", "in_progress"]),
-        supabase
-          .from("complaints")
-          .select("id, ticket_number, phone, category, status, created_at")
-          .eq("isp_owner_id", user.id)
-          .order("created_at", { ascending: false })
-          .limit(5),
-      ]);
+        setStats({
+          total: statsData.total || 0,
+          today: 0, // TODO: add today count to backend if needed
+          open: (statsData.new || 0) + (statsData.in_progress || 0),
+        });
 
-      setStats({
-        total: totalRes.count ?? 0,
-        today: todayRes.count ?? 0,
-        open: openRes.count ?? 0,
-      });
-      setRecent((recentRes.data as RecentComplaint[]) ?? []);
-      setRecentLoading(false);
+        // Map backend fields to match RecentComplaint type
+        const recentItems = (complaintsData || []).slice(0, 5).map((c: Record<string, unknown>) => ({
+          id: c.id,
+          ticket_number: c.ticketNumber,
+          phone: c.phone,
+          category: c.category,
+          status: c.status,
+          created_at: c.createdAt,
+        }));
+        setRecent(recentItems);
+      } catch (error) {
+        console.error("Failed to load dashboard data:", error);
+      } finally {
+        setRecentLoading(false);
+      }
     };
     load();
 
-    const channel = supabase
-      .channel("dashboard-complaints")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "complaints", filter: `isp_owner_id=eq.${user.id}` },
-        () => load()
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [user]);
+    // Poll every 30 seconds instead of Supabase realtime
+    const interval = setInterval(load, 30000);
+    return () => clearInterval(interval);
+  }, [user, profile]);
 
   if (loading || !user) {
     return (
@@ -115,7 +87,7 @@ const Dashboard = () => {
             <span className="text-gold">Manager BD</span>
           </div>
           <div className="flex items-center gap-3">
-            {user.email === ADMIN_EMAIL && (
+            {isSuperAdmin && (
               <Link
                 to="/superadmin"
                 className="hidden sm:inline-flex items-center gap-1 text-xs text-gold hover:text-gold/80 transition-colors"
@@ -125,7 +97,7 @@ const Dashboard = () => {
               </Link>
             )}
             <span className="hidden sm:inline text-xs text-white/60 truncate max-w-[200px]">
-              {user.email}
+              {user.phoneNumber}
             </span>
             <Button
               onClick={handleLogout}
@@ -158,7 +130,7 @@ const Dashboard = () => {
 
         {/* Two column grid */}
         <div className="grid lg:grid-cols-[1.2fr_1fr] gap-5">
-          <ComplaintLinkCard userId={user.id} defaultBusinessName={profileName} />
+          <ComplaintLinkCard userId={profile?.id || ""} defaultBusinessName={profile?.ispName || undefined} />
           <RecentComplaints items={recent} openCount={stats.open} loading={recentLoading} />
         </div>
 

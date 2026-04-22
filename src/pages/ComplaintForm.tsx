@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { z } from "zod";
-import { supabase } from "@/integrations/supabase/client";
+import { ispApi, complaintsApi } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,7 +31,7 @@ const schema = z.object({
 const ComplaintForm = () => {
   const { slug } = useParams<{ slug: string }>();
   const { toast } = useToast();
-  const [isp, setIsp] = useState<{ owner_id: string; business_name: string } | null>(null);
+  const [isp, setIsp] = useState<{ businessName: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [ticketNumber, setTicketNumber] = useState<string | null>(null);
@@ -49,20 +49,20 @@ const ComplaintForm = () => {
   useEffect(() => {
     document.title = "অভিযোগ জমা দিন — ISP Manager BD";
     if (!slug) return;
-    supabase
-      .from("isp_settings")
-      .select("owner_id, business_name")
-      .eq("slug", slug)
-      .maybeSingle()
-      .then(({ data }) => {
+    ispApi.getBySlug(slug)
+      .then((data) => {
         setIsp(data);
+        setLoading(false);
+      })
+      .catch(() => {
+        setIsp(null);
         setLoading(false);
       });
   }, [slug]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isp) return;
+    if (!isp || !slug) return;
 
     const result = schema.safeParse(form);
     if (!result.success) {
@@ -72,36 +72,27 @@ const ComplaintForm = () => {
 
     setSubmitting(true);
     try {
-      let image_url: string | null = null;
-      if (imageFile) {
-        if (imageFile.size > 5 * 1024 * 1024) {
-          throw new Error("ছবির সাইজ ৫MB এর কম হতে হবে");
-        }
-        const ext = imageFile.name.split(".").pop();
-        const path = `${isp.owner_id}/${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from("complaint-images")
-          .upload(path, imageFile);
-        if (upErr) throw upErr;
-        const { data: pub } = supabase.storage.from("complaint-images").getPublicUrl(path);
-        image_url = pub.publicUrl;
+      if (imageFile && imageFile.size > 5 * 1024 * 1024) {
+        throw new Error("ছবির সাইজ ৫MB এর কম হতে হবে");
       }
 
-      const { data, error } = await supabase.rpc("submit_complaint", {
-        _isp_owner_id: isp.owner_id,
-        _customer_name: form.customer_name.trim(),
-        _phone: form.phone.trim(),
-        _area_name: form.area_name.trim(),
-        _building_name: form.building_name.trim() || "",
-        _category: form.category,
-        _description: form.description.trim(),
-        _image_url: image_url,
-      });
+      const formData = new FormData();
+      formData.append("ispSlug", slug);
+      formData.append("customerName", form.customer_name.trim());
+      formData.append("phone", form.phone.trim());
+      formData.append("areaName", form.area_name.trim());
+      formData.append("buildingName", form.building_name.trim() || "");
+      formData.append("category", form.category);
+      formData.append("description", form.description.trim());
+      if (imageFile) {
+        formData.append("image", imageFile);
+      }
 
-      if (error) throw error;
-      setTicketNumber(data as string);
-    } catch (err: any) {
-      toast({ title: "জমা দেওয়া যায়নি", description: err.message, variant: "destructive" });
+      const data = await complaintsApi.submit(formData);
+      setTicketNumber(data.ticketNumber);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "জমা দেওয়া যায়নি";
+      toast({ title: "জমা দেওয়া যায়নি", description: message, variant: "destructive" });
     } finally {
       setSubmitting(false);
     }
@@ -153,7 +144,7 @@ const ComplaintForm = () => {
     <main className="min-h-screen bg-background px-4 py-8">
       <div className="max-w-lg mx-auto">
         <header className="mb-6 text-center">
-          <h1 className="text-2xl font-bold">{isp.business_name}</h1>
+          <h1 className="text-2xl font-bold">{isp.businessName}</h1>
           <p className="text-sm text-muted-foreground mt-1">আপনার অভিযোগ জানান</p>
         </header>
 

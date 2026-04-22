@@ -1,31 +1,78 @@
 import { useEffect, useState } from "react";
-import type { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { User, onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
+import { auth, getIdToken } from "@/lib/firebase";
+import { authApi } from "@/lib/api";
+
+interface UserProfile {
+  id: string;
+  phone: string;
+  fullName: string | null;
+  ispName: string | null;
+  role: "admin" | "user";
+  ispSettings: {
+    slug: string;
+    businessName: string;
+  } | null;
+}
 
 export const useAuth = () => {
-  const [session, setSession] = useState<Session | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(false);
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-      setUser(s?.user ?? null);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setFirebaseUser(user);
+
+      if (user) {
+        // Try to load profile from backend
+        setProfileLoading(true);
+        try {
+          const data = await authApi.me();
+          setProfile(data);
+        } catch {
+          // Profile not found — user needs to register
+          setProfile(null);
+        } finally {
+          setProfileLoading(false);
+        }
+      } else {
+        setProfile(null);
+      }
+
       setLoading(false);
     });
 
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      setSession(s);
-      setUser(s?.user ?? null);
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
+    return () => unsubscribe();
   }, []);
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    await firebaseSignOut(auth);
+    setProfile(null);
   };
 
-  return { user, session, loading, signOut };
+  const refreshProfile = async () => {
+    try {
+      const data = await authApi.me();
+      setProfile(data);
+    } catch {
+      setProfile(null);
+    }
+  };
+
+  const isSuperAdmin = firebaseUser?.phoneNumber === import.meta.env.VITE_SUPER_ADMIN_PHONE;
+
+  return {
+    user: firebaseUser,
+    profile,
+    loading,
+    profileLoading,
+    signOut,
+    refreshProfile,
+    getToken: getIdToken,
+    isSuperAdmin,
+    isAuthenticated: !!firebaseUser,
+    hasProfile: !!profile,
+  };
 };

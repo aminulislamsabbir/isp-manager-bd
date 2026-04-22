@@ -1,69 +1,65 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { z } from "zod";
-import { Eye, EyeOff } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { User as UserIcon, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-
-const schema = z.object({
-  full_name: z.string().trim().min(2, "নাম দিন").max(100),
-  isp_name: z.string().trim().min(2, "ISP/কোম্পানির নাম দিন").max(100),
-  email: z.string().trim().email("সঠিক ইমেইল দিন").max(255),
-  phone: z.string().trim().min(10, "মোবাইল নম্বর দিন").max(20),
-  password: z.string().min(6, "পাসওয়ার্ড কমপক্ষে ৬ অক্ষর").max(72),
-});
+import { authApi } from "@/lib/api";
 
 const Signup = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, loading: authLoading } = useAuth();
+  const { user, hasProfile, loading: authLoading, refreshProfile } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
-    full_name: "",
-    isp_name: "",
-    email: "",
-    phone: "",
-    password: "",
+    fullName: "",
+    ispName: "",
   });
 
   useEffect(() => {
-    document.title = "সাইনআপ — ISP Manager BD";
-    if (!authLoading && user) navigate("/dashboard", { replace: true });
-  }, [user, authLoading, navigate]);
+    document.title = "প্রোফাইল তৈরি — ISP Manager BD";
+
+    // If not authenticated, redirect to login
+    if (!authLoading && !user) {
+      navigate("/login", { replace: true });
+    }
+
+    // If already has profile, redirect to dashboard
+    if (!authLoading && user && hasProfile) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [user, hasProfile, authLoading, navigate]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = schema.safeParse(form);
-    if (!parsed.success) {
-      toast({ title: "ত্রুটি", description: parsed.error.errors[0].message, variant: "destructive" });
+
+    if (!form.fullName.trim() || form.fullName.trim().length < 2) {
+      toast({ title: "ত্রুটি", description: "আপনার নাম দিন (কমপক্ষে ২ অক্ষর)", variant: "destructive" });
       return;
     }
+    if (!form.ispName.trim() || form.ispName.trim().length < 2) {
+      toast({ title: "ত্রুটি", description: "ISP/কোম্পানির নাম দিন", variant: "destructive" });
+      return;
+    }
+
     setLoading(true);
-    const { error } = await supabase.auth.signUp({
-      email: parsed.data.email,
-      password: parsed.data.password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/dashboard`,
-        data: {
-          full_name: parsed.data.full_name,
-          isp_name: parsed.data.isp_name,
-          phone: parsed.data.phone,
-        },
-      },
-    });
-    setLoading(false);
-    if (error) {
-      toast({ title: "সাইনআপ ব্যর্থ", description: error.message, variant: "destructive" });
-      return;
+    try {
+      await authApi.register({
+        fullName: form.fullName.trim(),
+        ispName: form.ispName.trim(),
+      });
+      await refreshProfile();
+      toast({ title: "সফল!", description: "আপনার প্রোফাইল তৈরি হয়েছে।" });
+      navigate("/dashboard", { replace: true });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "প্রোফাইল তৈরি করা যায়নি";
+      toast({ title: "ত্রুটি", description: message, variant: "destructive" });
+    } finally {
+      setLoading(false);
     }
-    toast({ title: "সফল!", description: "আপনার অ্যাকাউন্ট তৈরি হয়েছে।" });
-    navigate("/dashboard", { replace: true });
   };
 
   return (
@@ -72,51 +68,42 @@ const Signup = () => {
         <CardHeader>
           <Link to="/" className="text-sm text-muted-foreground hover:text-foreground mb-2">← হোমে ফিরুন</Link>
           <CardTitle className="text-2xl">
-            Free Trial <span className="text-gold">শুরু করুন</span>
+            প্রোফাইল <span className="text-gold">তৈরি করুন</span>
           </CardTitle>
-          <p className="text-sm text-muted-foreground">১৪ দিনের বিনামূল্যে ট্রায়াল</p>
+          <p className="text-sm text-muted-foreground">আপনার তথ্য দিন — শুধু একবারই দিতে হবে</p>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="full_name">পূর্ণ নাম</Label>
-              <Input id="full_name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="isp_name">ISP / কোম্পানির নাম</Label>
-              <Input id="isp_name" value={form.isp_name} onChange={(e) => setForm({ ...form, isp_name: e.target.value })} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">ইমেইল</Label>
-              <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="phone">মোবাইল</Label>
-              <Input id="phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">পাসওয়ার্ড</Label>
+              <Label htmlFor="fullName">পূর্ণ নাম</Label>
               <div className="relative">
+                <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  id="fullName"
+                  placeholder="আপনার নাম"
+                  value={form.fullName}
+                  onChange={(e) => setForm({ ...form, fullName: e.target.value })}
                   required
-                  className="pr-10"
+                  className="pl-10"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  aria-label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখান"}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ispName">ISP / কোম্পানির নাম</Label>
+              <div className="relative">
+                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="ispName"
+                  placeholder="আপনার ISP-র নাম"
+                  value={form.ispName}
+                  onChange={(e) => setForm({ ...form, ispName: e.target.value })}
+                  required
+                  className="pl-10"
+                />
               </div>
             </div>
             <Button type="submit" disabled={loading} className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold">
-              {loading ? "অপেক্ষা করুন..." : "সাইনআপ করুন"}
+              {loading ? "অপেক্ষা করুন..." : "প্রোফাইল তৈরি করুন"}
             </Button>
           </form>
           <p className="mt-6 text-center text-sm text-muted-foreground">

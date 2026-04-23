@@ -17,19 +17,9 @@ export const auth = getAuth(app);
 let cachedVerifier: RecaptchaVerifier | null = null;
 
 export function setupRecaptcha(elementId: string): RecaptchaVerifier {
-  // Clear existing if any
+  // If already initialized, reuse it instead of recreating
   if (cachedVerifier) {
-    try {
-      cachedVerifier.clear();
-    } catch (e) {
-      console.error("Error clearing recaptcha:", e);
-    }
-  }
-  
-  // Clean the container manually to be extra safe
-  const container = document.getElementById(elementId);
-  if (container) {
-    container.innerHTML = "";
+    return cachedVerifier;
   }
 
   cachedVerifier = new RecaptchaVerifier(auth, elementId, {

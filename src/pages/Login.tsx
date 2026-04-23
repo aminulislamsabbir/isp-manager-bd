@@ -30,6 +30,20 @@ const Login = () => {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
+  // Pre-load reCAPTCHA as early as possible
+  useEffect(() => {
+    try {
+      const verifier = setupRecaptcha("recaptcha-container");
+      // Calling render() early forces Google to load the required scripts
+      // in the background while the user is typing their phone number
+      verifier.render().catch(() => {
+        // Ignore if already rendered or rendering
+      });
+    } catch (e) {
+      console.error("Error pre-loading recaptcha:", e);
+    }
+  }, []);
+
   useEffect(() => {
     document.title = "লগইন — ISP Manager BD";
     if (!authLoading && user) {
@@ -59,11 +73,12 @@ const Login = () => {
       setStep("otp");
       setCooldown(60); // Start 60s cooldown
       toast({ title: "OTP পাঠানো হয়েছে", description: `${phoneNumber} নম্বরে কোড পাঠানো হয়েছে` });
-    } catch (error: any) {
+    } catch (error: unknown) {
       let message = error instanceof Error ? error.message : "OTP পাঠানো যায়নি";
       
       // Handle rate limiting gracefully
-      if (error?.code === 'auth/too-many-requests' || message.includes('too-many-requests')) {
+      const err = error as { code?: string };
+      if (err?.code === 'auth/too-many-requests' || message.includes('too-many-requests')) {
         message = "আপনি অনেকবার চেষ্টা করেছেন। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।";
       }
       
@@ -121,6 +136,8 @@ const Login = () => {
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
                     required
+                    autoFocus
+                    autoComplete="tel"
                     className="pl-10"
                     maxLength={11}
                   />
@@ -152,6 +169,8 @@ const Login = () => {
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
                     required
+                    autoFocus
+                    autoComplete="one-time-code"
                     className="pl-10 text-center tracking-widest text-lg"
                     maxLength={6}
                   />

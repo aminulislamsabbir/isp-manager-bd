@@ -59,8 +59,14 @@ const Login = () => {
       setStep("otp");
       setCooldown(60); // Start 60s cooldown
       toast({ title: "OTP পাঠানো হয়েছে", description: `${phoneNumber} নম্বরে কোড পাঠানো হয়েছে` });
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "OTP পাঠানো যায়নি";
+    } catch (error: any) {
+      let message = error instanceof Error ? error.message : "OTP পাঠানো যায়নি";
+      
+      // Handle rate limiting gracefully
+      if (error?.code === 'auth/too-many-requests' || message.includes('too-many-requests')) {
+        message = "আপনি অনেকবার চেষ্টা করেছেন। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।";
+      }
+      
       toast({ title: "ত্রুটি", description: message, variant: "destructive" });
     } finally {
       setLoading(false);

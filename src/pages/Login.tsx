@@ -19,7 +19,16 @@ const Login = () => {
   const [otpCode, setOtpCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const [cooldown, setCooldown] = useState(0);
   const recaptchaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (cooldown > 0) {
+      timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    }
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   useEffect(() => {
     document.title = "লগইন — ISP Manager BD";
@@ -35,6 +44,8 @@ const Login = () => {
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (cooldown > 0) return;
+
     if (!phoneNumber || phoneNumber.length < 11) {
       toast({ title: "ত্রুটি", description: "সঠিক ফোন নম্বর দিন (১১ ডিজিট)", variant: "destructive" });
       return;
@@ -46,6 +57,7 @@ const Login = () => {
       const result = await sendOtp(phoneNumber, recaptchaVerifier);
       setConfirmationResult(result);
       setStep("otp");
+      setCooldown(60); // Start 60s cooldown
       toast({ title: "OTP পাঠানো হয়েছে", description: `${phoneNumber} নম্বরে কোড পাঠানো হয়েছে` });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "OTP পাঠানো যায়নি";
@@ -109,8 +121,14 @@ const Login = () => {
                 </div>
                 <p className="text-xs text-muted-foreground">বাংলাদেশের ১১ ডিজিটের মোবাইল নম্বর দিন</p>
               </div>
-              <Button type="submit" disabled={loading} className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold">
-                {loading ? "অপেক্ষা করুন..." : (
+              <Button 
+                type="submit" 
+                disabled={loading || cooldown > 0} 
+                className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold disabled:bg-gold/50"
+              >
+                {loading ? "অপেক্ষা করুন..." : cooldown > 0 ? (
+                  `${cooldown} সেকেন্ড পর আবার চেষ্টা করুন`
+                ) : (
                   <>OTP পাঠান <ArrowRight className="ml-2 h-4 w-4" /></>
                 )}
               </Button>

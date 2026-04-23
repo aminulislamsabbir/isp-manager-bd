@@ -17,16 +17,25 @@ export const auth = getAuth(app);
 let cachedVerifier: RecaptchaVerifier | null = null;
 
 export function setupRecaptcha(elementId: string): RecaptchaVerifier {
+  // Clear existing if any
   if (cachedVerifier) {
-    cachedVerifier.clear();
-    cachedVerifier = null;
+    try {
+      cachedVerifier.clear();
+    } catch (e) {
+      console.error("Error clearing recaptcha:", e);
+    }
   }
+  
+  // Clean the container manually to be extra safe
+  const container = document.getElementById(elementId);
+  if (container) {
+    container.innerHTML = "";
+  }
+
   cachedVerifier = new RecaptchaVerifier(auth, elementId, {
     size: 'invisible',
-    callback: () => {
-      // reCAPTCHA solved
-    },
   });
+  
   return cachedVerifier;
 }
 

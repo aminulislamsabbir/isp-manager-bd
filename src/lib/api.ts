@@ -58,7 +58,11 @@ export const authApi = {
       method: 'POST', 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }) 
-    }).then(res => res.json()),
+    }).then(async res => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'OTP পাঠানো যায়নি');
+      return data;
+    }),
   verifyEmailOtp: (email: string, code: string) => 
     fetch(`${API_BASE_URL}/auth/email/verify-otp`, { 
       method: 'POST', 

@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ConfirmationResult, getAuth, signInWithCustomToken } from "firebase/auth";
-import { Phone, ArrowRight, ShieldCheck, Mail } from "lucide-react";
-import { setupRecaptcha, sendOtp, verifyOtp } from "@/lib/firebase";
+import { ConfirmationResult } from "firebase/auth";
+import { Phone, ArrowRight, ShieldCheck, Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { setupRecaptcha, sendOtp, verifyOtp, emailSignIn, emailSignUp, resetPassword } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +10,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { authApi } from "@/lib/api";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -28,7 +27,9 @@ const Login = () => {
   
   // Email State
   const [email, setEmail] = useState("");
-  const [emailOtp, setEmailOtp] = useState("");
+  const [password, setPassword] = useState("");
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -46,11 +47,7 @@ const Login = () => {
   useEffect(() => {
     try {
       const verifier = setupRecaptcha("recaptcha-container");
-      // Calling render() early forces Google to load the required scripts
-      // in the background while the user is typing their phone number
-      verifier.render().catch(() => {
-        // Ignore if already rendered or rendering
-      });
+      verifier.render().catch(() => {});
     } catch (e) {
       console.error("Error pre-loading recaptcha:", e);
     }
@@ -82,7 +79,7 @@ const Login = () => {
       const result = await sendOtp(phoneNumber, recaptchaVerifier);
       setConfirmationResult(result);
       setStep("otp");
-      setCooldown(60); // Start 60s cooldown
+      setCooldown(60);
       toast({ title: "OTP পাঠানো হয়েছে", description: `${phoneNumber} নম্বরে কোড পাঠানো হয়েছে` });
     } catch (error: unknown) {
       let message = error instanceof Error ? error.message : "OTP পাঠানো যায়নি";
@@ -116,53 +113,69 @@ const Login = () => {
   };
 
   // ================= EMAIL LOGIN =================
-  const handleSendEmailOtp = async (e: React.FormEvent) => {
+  const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (cooldown > 0) return;
     if (!email || !email.includes("@")) {
       toast({ title: "ত্রুটি", description: "সঠিক ইমেইল এড্রেস দিন", variant: "destructive" });
+      return;
+    }
+    if (!password || password.length < 6) {
+      toast({ title: "ত্রুটি", description: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষর হতে হবে", variant: "destructive" });
       return;
     }
 
     setLoading(true);
     try {
-      await authApi.sendEmailOtp(email);
-      setStep("otp");
-      setCooldown(60); // Start 60s cooldown
-      toast({ title: "OTP পাঠানো হয়েছে", description: `${email} এ কোড পাঠানো হয়েছে` });
+      if (isSignUp) {
+        await emailSignUp(email, password);
+        toast({ title: "সফল!", description: "অ্যাকাউন্ট তৈরি হয়েছে" });
+      } else {
+        await emailSignIn(email, password);
+        toast({ title: "সফল!", description: "সফলভাবে লগইন হয়েছে" });
+      }
+      // useAuth hook will auto-detect and redirect
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "OTP পাঠানো যায়নি";
+      const err = error as { code?: string };
+      let message = "লগইন/সাইনআপ ব্যর্থ";
+      
+      if (err?.code === 'auth/email-already-in-use') {
+        message = "এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন।";
+        setIsSignUp(false);
+      } else if (err?.code === 'auth/user-not-found' || err?.code === 'auth/invalid-credential') {
+        message = "ভুল ইমেইল বা পাসওয়ার্ড। সাইনআপ করতে নিচে ক্লিক করুন।";
+      } else if (err?.code === 'auth/wrong-password') {
+        message = "ভুল পাসওয়ার্ড দিয়েছেন";
+      } else if (err?.code === 'auth/weak-password') {
+        message = "পাসওয়ার্ড আরও শক্তিশালী করুন (কমপক্ষে ৬ অক্ষর)";
+      } else if (err?.code === 'auth/too-many-requests') {
+        message = "অনেকবার চেষ্টা করেছেন। কিছুক্ষণ পর আবার চেষ্টা করুন।";
+      } else if (error instanceof Error) {
+        message = error.message;
+      }
+      
       toast({ title: "ত্রুটি", description: message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!emailOtp || emailOtp.length !== 6) {
-      toast({ title: "ত্রুটি", description: "৬ ডিজিটের OTP কোড দিন", variant: "destructive" });
+  const handleForgotPassword = async () => {
+    if (!email || !email.includes("@")) {
+      toast({ title: "ত্রুটি", description: "প্রথমে আপনার ইমেইল লিখুন", variant: "destructive" });
       return;
     }
-
-    setLoading(true);
     try {
-      const { token } = await authApi.verifyEmailOtp(email, emailOtp);
-      // Login to Firebase with Custom Token
-      await signInWithCustomToken(getAuth(), token);
-      toast({ title: "সফল!", description: "সফলভাবে লগইন হয়েছে" });
+      await resetPassword(email);
+      toast({ title: "মেইল পাঠানো হয়েছে", description: `${email} এ পাসওয়ার্ড রিসেট লিঙ্ক পাঠানো হয়েছে` });
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "ভুল OTP কোড";
-      toast({ title: "ভেরিফিকেশন ব্যর্থ", description: message, variant: "destructive" });
-    } finally {
-      setLoading(false);
+      const message = error instanceof Error ? error.message : "রিসেট মেইল পাঠানো যায়নি";
+      toast({ title: "ত্রুটি", description: message, variant: "destructive" });
     }
   };
 
   const resetStep = () => {
     setStep("input");
     setPhoneOtp("");
-    setEmailOtp("");
   };
 
   return (
@@ -174,7 +187,7 @@ const Login = () => {
             <span className="text-gold">লগইন</span> করুন
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            {step === "input" ? "লগইন করতে আপনার তথ্য দিন" : "OTP কোড দিন"}
+            {step === "otp" ? "OTP কোড দিন" : "লগইন করতে আপনার তথ্য দিন"}
           </p>
         </CardHeader>
         <CardContent>
@@ -260,66 +273,75 @@ const Login = () => {
 
             {/* EMAIL TAB CONTENT */}
             <TabsContent value="email">
-              {step === "input" ? (
-                <form onSubmit={handleSendEmailOtp} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="email">ইমেইল এড্রেস</Label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="email"
-                        type="email"
-                        placeholder="your@email.com"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                        autoFocus
-                        autoComplete="email"
-                        className="pl-10"
-                      />
-                    </div>
+              <form onSubmit={handleEmailAuth} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="email">ইমেইল এড্রেস</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="email"
+                      type="email"
+                      placeholder="your@email.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      autoFocus
+                      autoComplete="email"
+                      className="pl-10"
+                    />
                   </div>
-                  <Button 
-                    type="submit" 
-                    disabled={loading || cooldown > 0} 
-                    className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold disabled:bg-gold/50"
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">পাসওয়ার্ড</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      autoComplete={isSignUp ? "new-password" : "current-password"}
+                      className="pl-10 pr-10"
+                      minLength={6}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+                
+                {!isSignUp && (
+                  <button
+                    type="button"
+                    onClick={handleForgotPassword}
+                    className="text-xs text-primary hover:underline"
                   >
-                    {loading ? "অপেক্ষা করুন..." : cooldown > 0 ? (
-                      `${cooldown} সেকেন্ড পর চেষ্টা করুন`
-                    ) : (
-                      <>OTP পাঠান <ArrowRight className="ml-2 h-4 w-4" /></>
-                    )}
-                  </Button>
-                </form>
-              ) : (
-                <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="emailOtp">OTP কোড</Label>
-                    <div className="relative">
-                      <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="emailOtp"
-                        type="text"
-                        placeholder="XXXXXX"
-                        value={emailOtp}
-                        onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ""))}
-                        required
-                        autoFocus
-                        autoComplete="one-time-code"
-                        className="pl-10 text-center tracking-widest text-lg"
-                        maxLength={6}
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground">{email} এ পাঠানো কোড দিন</p>
-                  </div>
-                  <Button type="submit" disabled={loading} className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold">
-                    {loading ? "যাচাই করা হচ্ছে..." : "ভেরিফাই করুন"}
-                  </Button>
-                  <button type="button" onClick={resetStep} className="w-full text-sm text-muted-foreground hover:text-foreground">
-                    অন্য ইমেইল ব্যবহার করুন
+                    পাসওয়ার্ড ভুলে গেছেন?
                   </button>
-                </form>
-              )}
+                )}
+
+                <Button 
+                  type="submit" 
+                  disabled={loading} 
+                  className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold disabled:bg-gold/50"
+                >
+                  {loading ? "অপেক্ষা করুন..." : isSignUp ? "সাইনআপ করুন" : "লগইন করুন"}
+                </Button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsSignUp(!isSignUp)}
+                  className="w-full text-sm text-muted-foreground hover:text-foreground"
+                >
+                  {isSignUp ? "অ্যাকাউন্ট আছে? লগইন করুন" : "নতুন? সাইনআপ করুন"}
+                </button>
+              </form>
             </TabsContent>
           </Tabs>
 

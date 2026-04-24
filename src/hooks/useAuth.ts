@@ -62,7 +62,8 @@ export const useAuth = () => {
     }
   };
 
-  const isSuperAdmin = firebaseUser?.phoneNumber === import.meta.env.VITE_SUPER_ADMIN_PHONE;
+  const isSuperAdmin = firebaseUser?.phoneNumber === import.meta.env.VITE_SUPER_ADMIN_PHONE
+    || firebaseUser?.email === import.meta.env.VITE_SUPER_ADMIN_EMAIL;
 
   return {
     user: firebaseUser,

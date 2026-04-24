@@ -31,8 +31,9 @@ export const useAuth = () => {
         try {
           const data = await authApi.me();
           setProfile(data);
-        } catch {
+        } catch (err) {
           // Profile not found — user needs to register
+          console.warn("Failed to load profile (User might be new or API is unreachable):", err);
           setProfile(null);
         } finally {
           setProfileLoading(false);

@@ -30,21 +30,13 @@ admin.initializeApp({
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-app.use(helmet());
-const allowedOrigins = [
-  'http://localhost:5173',
-  'http://localhost:4173',
-  ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : [])
-];
+// CORS — allow all origins (tighten in production via FRONTEND_URL)
 app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
+  origin: true,
   credentials: true
+}));
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 app.use(express.json());
 

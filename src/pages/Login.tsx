@@ -1,24 +1,36 @@
 import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ConfirmationResult } from "firebase/auth";
-import { Phone, ArrowRight, ShieldCheck } from "lucide-react";
+import { ConfirmationResult, getAuth, signInWithCustomToken } from "firebase/auth";
+import { Phone, ArrowRight, ShieldCheck, Mail } from "lucide-react";
 import { setupRecaptcha, sendOtp, verifyOtp } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { authApi } from "@/lib/api";
 
 const Login = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, hasProfile, loading: authLoading } = useAuth();
-  const [step, setStep] = useState<"phone" | "otp">("phone");
+  
+  // State
+  const [authMethod, setAuthMethod] = useState<"phone" | "email">("phone");
+  const [step, setStep] = useState<"input" | "otp">("input");
+  
+  // Phone State
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [otpCode, setOtpCode] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [phoneOtp, setPhoneOtp] = useState("");
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  
+  // Email State
+  const [email, setEmail] = useState("");
+  const [emailOtp, setEmailOtp] = useState("");
+
+  const [loading, setLoading] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const recaptchaRef = useRef<HTMLDivElement>(null);
 
@@ -55,11 +67,10 @@ const Login = () => {
     }
   }, [user, hasProfile, authLoading, navigate]);
 
-  const handleSendOtp = async (e: React.FormEvent) => {
+  // ================= PHONE LOGIN =================
+  const handleSendPhoneOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-
     if (cooldown > 0) return;
-
     if (!phoneNumber || phoneNumber.length < 11) {
       toast({ title: "ত্রুটি", description: "সঠিক ফোন নম্বর দিন (১১ ডিজিট)", variant: "destructive" });
       return;
@@ -75,32 +86,26 @@ const Login = () => {
       toast({ title: "OTP পাঠানো হয়েছে", description: `${phoneNumber} নম্বরে কোড পাঠানো হয়েছে` });
     } catch (error: unknown) {
       let message = error instanceof Error ? error.message : "OTP পাঠানো যায়নি";
-      
-      // Handle rate limiting gracefully
       const err = error as { code?: string };
       if (err?.code === 'auth/too-many-requests' || message.includes('too-many-requests')) {
         message = "আপনি অনেকবার চেষ্টা করেছেন। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।";
       }
-      
       toast({ title: "ত্রুটি", description: message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
+  const handleVerifyPhoneOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!otpCode || otpCode.length !== 6) {
+    if (!phoneOtp || phoneOtp.length !== 6) {
       toast({ title: "ত্রুটি", description: "৬ ডিজিটের OTP কোড দিন", variant: "destructive" });
       return;
     }
 
     setLoading(true);
     try {
-      await verifyOtp(confirmationResult!, otpCode);
-      // useAuth hook will automatically detect the state change
-      // and redirect based on profile existence
+      await verifyOtp(confirmationResult!, phoneOtp);
       toast({ title: "সফল!", description: "সফলভাবে লগইন হয়েছে" });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "ভুল OTP কোড";
@@ -108,6 +113,56 @@ const Login = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  // ================= EMAIL LOGIN =================
+  const handleSendEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (cooldown > 0) return;
+    if (!email || !email.includes("@")) {
+      toast({ title: "ত্রুটি", description: "সঠিক ইমেইল এড্রেস দিন", variant: "destructive" });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await authApi.sendEmailOtp(email);
+      setStep("otp");
+      setCooldown(60); // Start 60s cooldown
+      toast({ title: "OTP পাঠানো হয়েছে", description: `${email} এ কোড পাঠানো হয়েছে` });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "OTP পাঠানো যায়নি";
+      toast({ title: "ত্রুটি", description: message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailOtp || emailOtp.length !== 6) {
+      toast({ title: "ত্রুটি", description: "৬ ডিজিটের OTP কোড দিন", variant: "destructive" });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { token } = await authApi.verifyEmailOtp(email, emailOtp);
+      // Login to Firebase with Custom Token
+      await signInWithCustomToken(getAuth(), token);
+      toast({ title: "সফল!", description: "সফলভাবে লগইন হয়েছে" });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "ভুল OTP কোড";
+      toast({ title: "ভেরিফিকেশন ব্যর্থ", description: message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resetStep = () => {
+    setStep("input");
+    setPhoneOtp("");
+    setEmailOtp("");
   };
 
   return (
@@ -119,78 +174,156 @@ const Login = () => {
             <span className="text-gold">লগইন</span> করুন
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            {step === "phone" ? "আপনার ফোন নম্বর দিন" : "OTP কোড দিন"}
+            {step === "input" ? "লগইন করতে আপনার তথ্য দিন" : "OTP কোড দিন"}
           </p>
         </CardHeader>
         <CardContent>
-          {step === "phone" ? (
-            <form onSubmit={handleSendOtp} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="phone">ফোন নম্বর</Label>
-                <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="phone"
-                    type="tel"
-                    placeholder="01XXXXXXXXX"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    required
-                    autoFocus
-                    autoComplete="tel"
-                    className="pl-10"
-                    maxLength={11}
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">বাংলাদেশের ১১ ডিজিটের মোবাইল নম্বর দিন</p>
-              </div>
-              <Button 
-                type="submit" 
-                disabled={loading || cooldown > 0} 
-                className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold disabled:bg-gold/50"
-              >
-                {loading ? "অপেক্ষা করুন..." : cooldown > 0 ? (
-                  `${cooldown} সেকেন্ড পর আবার চেষ্টা করুন`
-                ) : (
-                  <>OTP পাঠান <ArrowRight className="ml-2 h-4 w-4" /></>
-                )}
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="otp">OTP কোড</Label>
-                <div className="relative">
-                  <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="otp"
-                    type="text"
-                    placeholder="XXXXXX"
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                    required
-                    autoFocus
-                    autoComplete="one-time-code"
-                    className="pl-10 text-center tracking-widest text-lg"
-                    maxLength={6}
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">{phoneNumber} নম্বরে পাঠানো ৬ ডিজিটের কোড দিন</p>
-              </div>
-              <Button type="submit" disabled={loading} className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold">
-                {loading ? "যাচাই করা হচ্ছে..." : "ভেরিফাই করুন"}
-              </Button>
-              <button
-                type="button"
-                onClick={() => { setStep("phone"); setOtpCode(""); }}
-                className="w-full text-sm text-muted-foreground hover:text-foreground"
-              >
-                অন্য নম্বর ব্যবহার করুন
-              </button>
-            </form>
-          )}
+          <Tabs 
+            value={authMethod} 
+            onValueChange={(val) => {
+              setAuthMethod(val as "phone" | "email");
+              resetStep();
+            }}
+            className="w-full"
+          >
+            {step === "input" && (
+              <TabsList className="grid w-full grid-cols-2 mb-6">
+                <TabsTrigger value="phone">ফোন</TabsTrigger>
+                <TabsTrigger value="email">ইমেইল</TabsTrigger>
+              </TabsList>
+            )}
 
-          {/* Invisible reCAPTCHA container */}
+            {/* PHONE TAB CONTENT */}
+            <TabsContent value="phone">
+              {step === "input" ? (
+                <form onSubmit={handleSendPhoneOtp} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">ফোন নম্বর</Label>
+                    <div className="relative">
+                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        id="phone"
+                        type="tel"
+                        placeholder="01XXXXXXXXX"
+                        value={phoneNumber}
+                        onChange={(e) => setPhoneNumber(e.target.value)}
+                        required
+                        autoFocus
+                        autoComplete="tel"
+                        className="pl-10"
+                        maxLength={11}
+                      />
+                    </div>
+                  </div>
+                  <Button 
+                    type="submit" 
+                    disabled={loading || cooldown > 0} 
+                    className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold disabled:bg-gold/50"
+                  >
+                    {loading ? "অপেক্ষা করুন..." : cooldown > 0 ? (
+                      `${cooldown} সেকেন্ড পর চেষ্টা করুন`
+                    ) : (
+                      <>OTP পাঠান <ArrowRight className="ml-2 h-4 w-4" /></>
+                    )}
+                  </Button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="phoneOtp">OTP কোড</Label>
+                    <div className="relative">
+                      <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        id="phoneOtp"
+                        type="text"
+                        placeholder="XXXXXX"
+                        value={phoneOtp}
+                        onChange={(e) => setPhoneOtp(e.target.value.replace(/\D/g, ""))}
+                        required
+                        autoFocus
+                        autoComplete="one-time-code"
+                        className="pl-10 text-center tracking-widest text-lg"
+                        maxLength={6}
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">{phoneNumber} নম্বরে পাঠানো কোড দিন</p>
+                  </div>
+                  <Button type="submit" disabled={loading} className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold">
+                    {loading ? "যাচাই করা হচ্ছে..." : "ভেরিফাই করুন"}
+                  </Button>
+                  <button type="button" onClick={resetStep} className="w-full text-sm text-muted-foreground hover:text-foreground">
+                    অন্য নম্বর ব্যবহার করুন
+                  </button>
+                </form>
+              )}
+            </TabsContent>
+
+            {/* EMAIL TAB CONTENT */}
+            <TabsContent value="email">
+              {step === "input" ? (
+                <form onSubmit={handleSendEmailOtp} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="email">ইমেইল এড্রেস</Label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        id="email"
+                        type="email"
+                        placeholder="your@email.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        autoFocus
+                        autoComplete="email"
+                        className="pl-10"
+                      />
+                    </div>
+                  </div>
+                  <Button 
+                    type="submit" 
+                    disabled={loading || cooldown > 0} 
+                    className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold disabled:bg-gold/50"
+                  >
+                    {loading ? "অপেক্ষা করুন..." : cooldown > 0 ? (
+                      `${cooldown} সেকেন্ড পর চেষ্টা করুন`
+                    ) : (
+                      <>OTP পাঠান <ArrowRight className="ml-2 h-4 w-4" /></>
+                    )}
+                  </Button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="emailOtp">OTP কোড</Label>
+                    <div className="relative">
+                      <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        id="emailOtp"
+                        type="text"
+                        placeholder="XXXXXX"
+                        value={emailOtp}
+                        onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ""))}
+                        required
+                        autoFocus
+                        autoComplete="one-time-code"
+                        className="pl-10 text-center tracking-widest text-lg"
+                        maxLength={6}
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">{email} এ পাঠানো কোড দিন</p>
+                  </div>
+                  <Button type="submit" disabled={loading} className="w-full bg-gold text-navy hover:bg-gold/90 font-semibold">
+                    {loading ? "যাচাই করা হচ্ছে..." : "ভেরিফাই করুন"}
+                  </Button>
+                  <button type="button" onClick={resetStep} className="w-full text-sm text-muted-foreground hover:text-foreground">
+                    অন্য ইমেইল ব্যবহার করুন
+                  </button>
+                </form>
+              )}
+            </TabsContent>
+          </Tabs>
+
+          {/* Invisible reCAPTCHA container for Phone Auth */}
           <div id="recaptcha-container" ref={recaptchaRef}></div>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">

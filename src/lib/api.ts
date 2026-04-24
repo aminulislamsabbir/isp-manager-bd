@@ -53,6 +53,22 @@ export const authApi = {
   me: () => fetchWithAuth('/auth/me'),
   register: (data: { fullName: string; ispName: string }) =>
     fetchWithAuth('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  sendEmailOtp: (email: string) => 
+    fetch(`${API_BASE_URL}/auth/email/send-otp`, { 
+      method: 'POST', 
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }) 
+    }).then(res => res.json()),
+  verifyEmailOtp: (email: string, code: string) => 
+    fetch(`${API_BASE_URL}/auth/email/verify-otp`, { 
+      method: 'POST', 
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, code }) 
+    }).then(async res => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Verification failed');
+      return data;
+    }),
 };
 
 // ISP API

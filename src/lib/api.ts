@@ -51,7 +51,7 @@ async function fetchMultipart(url: string, formData: FormData) {
 // Auth API
 export const authApi = {
   me: () => fetchWithAuth('/auth/me'),
-  register: (data: { fullName: string; ispName: string }) =>
+  register: (data: { fullName: string; ispName: string; phone?: string }) =>
     fetchWithAuth('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   sendEmailOtp: (email: string) => 
     fetch(`${API_BASE_URL}/auth/email/send-otp`, { 

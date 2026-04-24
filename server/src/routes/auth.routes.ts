@@ -139,12 +139,12 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
 });
 
 router.post('/register', requireAuth, async (req: AuthRequest, res) => {
-  const { fullName, ispName } = req.body;
-  const { uid, phone } = req.user!; // Wait, what if they logged in with email? phone might be empty.
+  const { fullName, ispName, phone: bodyPhone } = req.body;
+  const { uid } = req.user!;
   
-  // We need to fetch the email from firebase user
+  // Fetch email from Firebase user record
   let email = null;
-  let userPhone = phone || null;
+  let userPhone = bodyPhone || null;
   try {
     const fbUser = await admin.auth().getUser(uid);
     email = fbUser.email || null;
@@ -156,7 +156,6 @@ router.post('/register', requireAuth, async (req: AuthRequest, res) => {
   }
 
   try {
-    // Upsert by Firebase UID instead of phone, since phone might not exist for email users
     const user = await prisma.user.upsert({
       where: { firebaseUid: uid },
       update: {

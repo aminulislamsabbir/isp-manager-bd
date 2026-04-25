@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -31,7 +31,7 @@ const Dashboard = () => {
   const [dataLoading, setDataLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (!user || !profile) return;
     try {
       setDataLoading(true);
@@ -49,7 +49,16 @@ const Dashboard = () => {
         open: (statsData?.new || 0) + (statsData?.in_progress || 0),
       });
 
-      const recentItems = (complaintsData || []).slice(0, 5).map((c: any) => ({
+      interface RawComplaint {
+        id: string;
+        ticketNumber: string;
+        phone: string;
+        category: string;
+        status: string;
+        createdAt: string;
+      }
+
+      const recentItems = (complaintsData || []).slice(0, 5).map((c: RawComplaint) => ({
         id: c.id,
         ticket_number: c.ticketNumber,
         phone: c.phone,
@@ -58,13 +67,13 @@ const Dashboard = () => {
         created_at: c.createdAt,
       }));
       setRecent(recentItems);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Dashboard load failed:", err);
       setError("ডেটা লোড করতে সমস্যা হয়েছে। দয়া করে আবার চেষ্টা করুন।");
     } finally {
       setDataLoading(false);
     }
-  };
+  }, [user, profile]);
 
   useEffect(() => {
     document.title = "ড্যাশবোর্ড — ISP Manager BD";
@@ -75,7 +84,7 @@ const Dashboard = () => {
     load();
     const interval = setInterval(load, 60000); // Refresh every minute
     return () => clearInterval(interval);
-  }, [user, profile]);
+  }, [load]);
 
   if (authLoading || !user) {
     return (

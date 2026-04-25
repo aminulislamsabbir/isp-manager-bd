@@ -24,6 +24,12 @@ export const useAuth = () => {
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>("idle");
 
+  const signOut = async () => {
+    await firebaseSignOut(auth);
+    setProfile(null);
+    setProfileStatus("idle");
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
@@ -34,15 +40,26 @@ export const useAuth = () => {
 
         try {
           const token = await user.getIdToken();
-          const data = await authApi.me(token);
+          
+          const profilePromise = authApi.me(token);
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error("Profile fetch timeout")), 10000)
+          );
+          
+          const data = await Promise.race([profilePromise, timeoutPromise]) as UserProfile;
           setProfile(data);
           setProfileStatus(data ? "found" : "missing");
         } catch (err) {
+          console.warn("Auth check error:", err);
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            await signOut();
+            return;
+          }
+          
           if (err instanceof ApiError && err.status === 404) {
             setProfile(null);
             setProfileStatus("missing");
           } else {
-            console.warn("Failed to load profile (API/network error):", err);
             setProfile(null);
             setProfileStatus("error");
           }
@@ -60,12 +77,6 @@ export const useAuth = () => {
 
     return () => unsubscribe();
   }, []);
-
-  const signOut = async () => {
-    await firebaseSignOut(auth);
-    setProfile(null);
-    setProfileStatus("idle");
-  };
 
   const refreshProfile = async () => {
     try {

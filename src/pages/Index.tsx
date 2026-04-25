@@ -26,7 +26,11 @@ const Index = () => {
   }, [authLoading, user, needsProfile, navigate]);
 
   if (authLoading || user) {
-    return null;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-navy">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-gold border-t-transparent" />
+      </div>
+    );
   }
 
   return (

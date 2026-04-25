@@ -68,7 +68,7 @@ export async function verifyOtp(
 export async function getIdToken(): Promise<string | null> {
   const user = auth.currentUser;
   if (!user) return null;
-  return user.getIdToken();
+  return user.getIdToken(true); // true forces refresh to avoid id-token-expired error
 }
 
 // Email/Password Auth

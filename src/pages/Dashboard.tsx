@@ -48,7 +48,16 @@ const Dashboard = () => {
           open: (statsData.new || 0) + (statsData.in_progress || 0),
         });
 
-        const recentItems = (complaintsData || []).slice(0, 5).map((c: any) => ({
+        interface RawComplaint {
+          id: string;
+          ticketNumber: string;
+          phone: string;
+          category: string;
+          status: string;
+          createdAt: string;
+        }
+
+        const recentItems = (complaintsData || []).slice(0, 5).map((c: RawComplaint) => ({
           id: c.id,
           ticket_number: c.ticketNumber,
           phone: c.phone,

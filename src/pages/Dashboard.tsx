@@ -15,10 +15,10 @@ import { Link } from "react-router-dom";
 
 const DashboardSkeleton = () => (
   <div className="space-y-6">
-    <div className="h-32 bg-white/50 rounded-2xl animate-shimmer" />
+    <div className="h-32 bg-gray-200/60 rounded-2xl animate-shimmer" />
     <div className="grid lg:grid-cols-[1.2fr_1fr] gap-5">
-      <div className="h-80 bg-white/50 rounded-2xl animate-shimmer" />
-      <div className="h-80 bg-white/50 rounded-2xl animate-shimmer" />
+      <div className="h-80 bg-gray-200/60 rounded-2xl animate-shimmer" />
+      <div className="h-80 bg-gray-200/60 rounded-2xl animate-shimmer" />
     </div>
   </div>
 );
@@ -32,7 +32,7 @@ const Dashboard = () => {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!user || !profile) return;
+    if (!user) return;
     try {
       setDataLoading(true);
       setError(null);

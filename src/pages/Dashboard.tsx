@@ -29,6 +29,42 @@ const Dashboard = () => {
   const [stats, setStats] = useState({ total: 0, today: 0, open: 0 });
   const [recent, setRecent] = useState<RecentComplaint[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    if (!user || !profile) return;
+    try {
+      setDataLoading(true);
+      setError(null);
+      
+      const [statsData, complaintsData, settingsData] = await Promise.all([
+        complaintsApi.stats().catch(err => { console.warn("Stats error:", err); return { total: 0, today: 0 }; }),
+        complaintsApi.list().catch(err => { console.warn("List error:", err); return []; }),
+        ispApi.getSettings().catch(() => null),
+      ]);
+
+      setStats({
+        total: statsData?.total || 0,
+        today: statsData?.today || 0,
+        open: (statsData?.new || 0) + (statsData?.in_progress || 0),
+      });
+
+      const recentItems = (complaintsData || []).slice(0, 5).map((c: any) => ({
+        id: c.id,
+        ticket_number: c.ticketNumber,
+        phone: c.phone,
+        category: c.category,
+        status: c.status,
+        created_at: c.createdAt,
+      }));
+      setRecent(recentItems);
+    } catch (err: any) {
+      console.error("Dashboard load failed:", err);
+      setError("ডেটা লোড করতে সমস্যা হয়েছে। দয়া করে আবার চেষ্টা করুন।");
+    } finally {
+      setDataLoading(false);
+    }
+  };
 
   useEffect(() => {
     document.title = "ড্যাশবোর্ড — ISP Manager BD";
@@ -36,48 +72,8 @@ const Dashboard = () => {
   }, [user, authLoading, navigate]);
 
   useEffect(() => {
-    if (!user || !profile) return;
-    const load = async () => {
-      try {
-        const [statsData, complaintsData, settingsData] = await Promise.all([
-          complaintsApi.stats(),
-          complaintsApi.list(),
-          ispApi.getSettings().catch(() => null), // Catch error to prevent blocking others
-        ]);
-
-        setStats({
-          total: statsData.total || 0,
-          today: statsData.today || 0,
-          open: (statsData.new || 0) + (statsData.in_progress || 0),
-        });
-
-        interface RawComplaint {
-          id: string;
-          ticketNumber: string;
-          phone: string;
-          category: string;
-          status: string;
-          createdAt: string;
-        }
-
-        const recentItems = (complaintsData || []).slice(0, 5).map((c: RawComplaint) => ({
-          id: c.id,
-          ticket_number: c.ticketNumber,
-          phone: c.phone,
-          category: c.category,
-          status: c.status,
-          created_at: c.createdAt,
-        }));
-        setRecent(recentItems);
-      } catch (error) {
-        console.error("Failed to load dashboard data:", error);
-      } finally {
-        setDataLoading(false);
-      }
-    };
     load();
-
-    const interval = setInterval(load, 30000);
+    const interval = setInterval(load, 60000); // Refresh every minute
     return () => clearInterval(interval);
   }, [user, profile]);
 
@@ -139,7 +135,14 @@ const Dashboard = () => {
           <div className="text-xs text-muted-foreground">{banglaDate()}</div>
         </div>
 
-        {dataLoading ? (
+        {error ? (
+          <div className="bg-white p-8 rounded-2xl border border-danger/20 text-center shadow-sm">
+            <p className="text-danger font-medium mb-4">{error}</p>
+            <Button onClick={load} className="bg-brand-blue hover:bg-navy">
+              আবার চেষ্টা করুন
+            </Button>
+          </div>
+        ) : dataLoading ? (
           <DashboardSkeleton />
         ) : (
           <>

@@ -98,7 +98,7 @@ const Login = () => {
     setLoading(true);
     try {
       await verifyOtp(confirmationResult!, phoneOtp);
-      toast({ title: "সফল!", description: "সফলভাবে লগইন হয়েছে" });
+      navigate('/dashboard', { replace: true });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "ভুল OTP কোড";
       toast({ title: "ভেরিফিকেশন ব্যর্থ", description: message, variant: "destructive" });
@@ -122,8 +122,7 @@ const Login = () => {
     setLoading(true);
     try {
       await emailSignIn(email, password);
-      toast({ title: "সফল!", description: "সফলভাবে লগইন হয়েছে" });
-      // useAuth hook will auto-detect and redirect
+      navigate('/dashboard', { replace: true });
     } catch (error: unknown) {
       const err = error as { code?: string };
       let message = "লগইন ব্যর্থ";

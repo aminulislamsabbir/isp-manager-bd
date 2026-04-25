@@ -43,7 +43,7 @@ export const useAuth = () => {
           
           const profilePromise = authApi.me(token);
           const timeoutPromise = new Promise((_, reject) => 
-            setTimeout(() => reject(new Error("Profile fetch timeout")), 10000)
+            setTimeout(() => reject(new Error("Profile fetch timeout")), 30000)
           );
           
           const data = await Promise.race([profilePromise, timeoutPromise]) as UserProfile;
@@ -51,6 +51,8 @@ export const useAuth = () => {
           setProfileStatus(data ? "found" : "missing");
         } catch (err) {
           console.warn("Auth check error:", err);
+          
+          // Only sign out if it's explicitly a 401/403 error from the server
           if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
             await signOut();
             return;
@@ -60,6 +62,7 @@ export const useAuth = () => {
             setProfile(null);
             setProfileStatus("missing");
           } else {
+            // For other errors (like timeout or 5xx), don't log out yet, just show error state
             setProfile(null);
             setProfileStatus("error");
           }

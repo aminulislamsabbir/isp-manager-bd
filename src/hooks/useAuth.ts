@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { User, onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
 import { auth, getIdToken } from "@/lib/firebase";
-import { authApi } from "@/lib/api";
+import { ApiError, authApi } from "@/lib/api";
 
 interface UserProfile {
   id: string;
@@ -15,32 +15,44 @@ interface UserProfile {
   } | null;
 }
 
+type ProfileStatus = "idle" | "loading" | "found" | "missing" | "error";
+
 export const useAuth = () => {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [profileStatus, setProfileStatus] = useState<ProfileStatus>("idle");
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
 
       if (user) {
-        // Try to load profile from backend
         setProfileLoading(true);
+        setProfileStatus("loading");
+
         try {
           const token = await user.getIdToken();
           const data = await authApi.me(token);
           setProfile(data);
+          setProfileStatus(data ? "found" : "missing");
         } catch (err) {
-          // Profile not found — user needs to register
-          console.warn("Failed to load profile (User might be new or API is unreachable):", err);
-          setProfile(null);
+          if (err instanceof ApiError && err.status === 404) {
+            setProfile(null);
+            setProfileStatus("missing");
+          } else {
+            console.warn("Failed to load profile (API/network error):", err);
+            setProfile(null);
+            setProfileStatus("error");
+          }
         } finally {
           setProfileLoading(false);
         }
       } else {
         setProfile(null);
+        setProfileStatus("idle");
+        setProfileLoading(false);
       }
 
       setLoading(false);
@@ -52,15 +64,27 @@ export const useAuth = () => {
   const signOut = async () => {
     await firebaseSignOut(auth);
     setProfile(null);
+    setProfileStatus("idle");
   };
 
   const refreshProfile = async () => {
     try {
+      setProfileLoading(true);
+      setProfileStatus("loading");
       const token = firebaseUser ? await firebaseUser.getIdToken() : null;
       const data = await authApi.me(token);
       setProfile(data);
-    } catch {
-      setProfile(null);
+      setProfileStatus(data ? "found" : "missing");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        setProfile(null);
+        setProfileStatus("missing");
+      } else {
+        setProfile(null);
+        setProfileStatus("error");
+      }
+    } finally {
+      setProfileLoading(false);
     }
   };
 
@@ -70,13 +94,16 @@ export const useAuth = () => {
   return {
     user: firebaseUser,
     profile,
-    loading,
+    loading: loading || profileLoading,
     profileLoading,
+    profileStatus,
     signOut,
     refreshProfile,
     getToken: getIdToken,
     isSuperAdmin,
     isAuthenticated: !!firebaseUser,
-    hasProfile: !!profile,
+    hasProfile: profileStatus === "found",
+    needsProfile: profileStatus === "missing",
+    hasProfileError: profileStatus === "error",
   };
 };

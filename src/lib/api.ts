@@ -2,7 +2,7 @@ import { getIdToken } from './firebase';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
-class ApiError extends Error {
+export class ApiError extends Error {
   status: number;
 
   constructor(message: string, status: number) {
@@ -163,16 +163,6 @@ export const authApi = {
   me: (token?: string | null) => fetchWithAuth('/auth/me', {}, token),
   register: (data: { fullName: string; ispName: string; phone?: string }, token?: string | null) =>
     fetchWithAuth('/auth/register', { method: 'POST', body: JSON.stringify(data) }, token),
-  sendEmailOtp: (email: string) =>
-    fetchWithAuth('/auth/email/send-otp', {
-      method: 'POST',
-      body: JSON.stringify({ email }),
-    }),
-  verifyEmailOtp: (email: string, code: string) =>
-    fetchWithAuth('/auth/email/verify-otp', {
-      method: 'POST',
-      body: JSON.stringify({ email, code }),
-    }),
 };
 
 // ISP API
@@ -211,4 +201,3 @@ export const adminApi = {
     return fetchWithAuth(`/admin/complaints${query}`);
   },
 };
-

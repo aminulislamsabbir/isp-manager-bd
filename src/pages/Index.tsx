@@ -15,15 +15,15 @@ import { useAuth } from "@/hooks/useAuth";
 
 const Index = () => {
   const navigate = useNavigate();
-  const { user, hasProfile, loading: authLoading } = useAuth();
+  const { user, needsProfile, loading: authLoading } = useAuth();
 
   useScrollReveal();
 
   useEffect(() => {
     if (authLoading || !user) return;
 
-    navigate(hasProfile ? "/dashboard" : "/signup", { replace: true });
-  }, [authLoading, user, hasProfile, navigate]);
+    navigate(needsProfile ? "/signup" : "/dashboard", { replace: true });
+  }, [authLoading, user, needsProfile, navigate]);
 
   if (authLoading || user) {
     return null;

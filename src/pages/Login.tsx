@@ -14,7 +14,7 @@ import { useAuth } from "@/hooks/useAuth";
 const Login = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, hasProfile, loading: authLoading } = useAuth();
+  const { user, needsProfile, loading: authLoading } = useAuth();
   
   // State
   const [authMethod, setAuthMethod] = useState<"phone" | "email">("phone");
@@ -55,13 +55,9 @@ const Login = () => {
   useEffect(() => {
     document.title = "লগইন — ISP Manager BD";
     if (!authLoading && user) {
-      if (hasProfile) {
-        navigate("/dashboard", { replace: true });
-      } else {
-        navigate("/signup", { replace: true });
-      }
+      navigate(needsProfile ? "/signup" : "/dashboard", { replace: true });
     }
-  }, [user, hasProfile, authLoading, navigate]);
+  }, [user, needsProfile, authLoading, navigate]);
 
   // ================= PHONE LOGIN =================
   const handleSendPhoneOtp = async (e: React.FormEvent) => {

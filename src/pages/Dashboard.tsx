@@ -13,11 +13,13 @@ import { banglaDate } from "@/lib/bangla";
 import { LogOut, Settings } from "lucide-react";
 import { Link } from "react-router-dom";
 
-const SkeletonCards = () => (
-  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-    {[1, 2].map((i) => (
-      <div key={i} className="h-32 bg-white/50 rounded-xl animate-shimmer" />
-    ))}
+const DashboardSkeleton = () => (
+  <div className="space-y-6">
+    <div className="h-32 bg-white/50 rounded-2xl animate-shimmer" />
+    <div className="grid lg:grid-cols-[1.2fr_1fr] gap-5">
+      <div className="h-80 bg-white/50 rounded-2xl animate-shimmer" />
+      <div className="h-80 bg-white/50 rounded-2xl animate-shimmer" />
+    </div>
   </div>
 );
 
@@ -37,9 +39,10 @@ const Dashboard = () => {
     if (!user || !profile) return;
     const load = async () => {
       try {
-        const [statsData, complaintsData] = await Promise.all([
+        const [statsData, complaintsData, settingsData] = await Promise.all([
           complaintsApi.stats(),
           complaintsApi.list(),
+          ispApi.getSettings().catch(() => null), // Catch error to prevent blocking others
         ]);
 
         setStats({
@@ -137,16 +140,16 @@ const Dashboard = () => {
         </div>
 
         {dataLoading ? (
-          <SkeletonCards />
+          <DashboardSkeleton />
         ) : (
-          <StatusBanner total={stats.total} today={stats.today} />
+          <>
+            <StatusBanner total={stats.total} today={stats.today} />
+            <div className="grid lg:grid-cols-[1.2fr_1fr] gap-5">
+              <ComplaintLinkCard userId={profile?.id || ""} defaultBusinessName={profile?.ispName || undefined} />
+              <RecentComplaints items={recent} openCount={stats.open} loading={false} />
+            </div>
+          </>
         )}
-
-        {/* Two column grid */}
-        <div className="grid lg:grid-cols-[1.2fr_1fr] gap-5">
-          <ComplaintLinkCard userId={profile?.id || ""} defaultBusinessName={profile?.ispName || undefined} />
-          <RecentComplaints items={recent} openCount={stats.open} loading={dataLoading} />
-        </div>
 
         {/* Coming soon */}
         <ComingSoonCards />

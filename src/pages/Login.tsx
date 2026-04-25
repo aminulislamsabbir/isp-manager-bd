@@ -151,9 +151,20 @@ const Login = () => {
     }
     try {
       await resetPassword(email);
-      toast({ title: "মেইল পাঠানো হয়েছে", description: `${email} এ পাসওয়ার্ড রিসেট লিঙ্ক পাঠানো হয়েছে` });
+      toast({ title: "ইমেইল পাঠানো হয়েছে!", description: "আপনার email-এ link পাঠানো হয়েছে। Spam folder চেক করুন।" });
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "রিসেট মেইল পাঠানো যায়নি";
+      console.error("Password reset error:", error);
+      const err = error as { code?: string };
+      let message = "রিসেট মেইল পাঠানো যায়নি";
+      
+      if (err.code === 'auth/user-not-found') {
+        message = "এই email দিয়ে কোনো account নেই";
+      } else if (err.code === 'auth/invalid-email') {
+        message = "সঠিক email দিন";
+      } else if (error instanceof Error) {
+        message = error.message;
+      }
+      
       toast({ title: "ত্রুটি", description: message, variant: "destructive" });
     }
   };

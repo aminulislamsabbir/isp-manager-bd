@@ -83,7 +83,10 @@ export async function emailSignIn(email: string, password: string) {
 }
 
 export async function resetPassword(email: string) {
-  await sendPasswordResetEmail(auth, email);
+  await sendPasswordResetEmail(auth, email, {
+    url: 'https://ispsolution.vercel.app/login',
+    handleCodeInApp: false,
+  });
 }
 
 export async function logOut() {

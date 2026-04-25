@@ -7,13 +7,14 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { emailSignUp } from "@/lib/firebase";
+import { emailSignUp, logOut } from "@/lib/firebase";
 import { authApi } from "@/lib/api";
 
 const Signup = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, hasProfile, loading: authLoading, refreshProfile } = useAuth();
+  const isProfileCompletion = !!user;
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
@@ -33,41 +34,60 @@ const Signup = () => {
     }
   }, [user, hasProfile, authLoading, navigate]);
 
+  useEffect(() => {
+    if (!user) return;
+
+    setForm((current) => ({
+      ...current,
+      phone: current.phone || user.phoneNumber?.replace(/^\+88/, "") || "",
+      email: current.email || user.email || "",
+    }));
+  }, [user]);
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const fullName = form.fullName.trim();
+    const ispName = form.ispName.trim();
+    const phone = form.phone.trim() || user?.phoneNumber?.replace(/^\+88/, "") || "";
+    const email = form.email.trim() || user?.email || "";
 
-    if (!form.fullName.trim() || form.fullName.trim().length < 2) {
+    if (!fullName || fullName.length < 2) {
       toast({ title: "ত্রুটি", description: "আপনার নাম দিন (কমপক্ষে ২ অক্ষর)", variant: "destructive" });
       return;
     }
-    if (!form.ispName.trim() || form.ispName.trim().length < 2) {
+    if (!ispName || ispName.length < 2) {
       toast({ title: "ত্রুটি", description: "ISP/কোম্পানির নাম দিন", variant: "destructive" });
       return;
     }
-    if (!form.phone || form.phone.length < 11) {
+    if (!phone || phone.length < 11) {
       toast({ title: "ত্রুটি", description: "সঠিক ফোন নম্বর দিন (১১ ডিজিট)", variant: "destructive" });
       return;
     }
-    if (!form.email || !form.email.includes("@")) {
+    if (!isProfileCompletion && (!email || !email.includes("@"))) {
       toast({ title: "ত্রুটি", description: "সঠিক ইমেইল এড্রেস দিন", variant: "destructive" });
       return;
     }
-    if (!form.password || form.password.length < 6) {
+    if (!isProfileCompletion && (!form.password || form.password.length < 6)) {
       toast({ title: "ত্রুটি", description: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষর হতে হবে", variant: "destructive" });
       return;
     }
 
     setLoading(true);
     try {
-      // 1. Create Firebase account with email+password
-      await emailSignUp(form.email.trim(), form.password);
+      let authToken: string | null = user ? await user.getIdToken() : null;
+
+      if (!isProfileCompletion) {
+        // 1. Create Firebase account with email+password
+        const createdUser = await emailSignUp(email, form.password);
+        authToken = await createdUser.getIdToken();
+      }
 
       // 2. Register profile in backend
       await authApi.register({
-        fullName: form.fullName.trim(),
-        ispName: form.ispName.trim(),
-        phone: form.phone.trim(),
-      });
+        fullName,
+        ispName,
+        phone,
+      }, authToken);
 
       await refreshProfile();
       toast({ title: "সফল!", description: "আপনার অ্যাকাউন্ট তৈরি হয়েছে।" });
@@ -92,15 +112,37 @@ const Signup = () => {
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      await logOut();
+      toast({ title: "সফল", description: "লগআউট সম্পন্ন হয়েছে" });
+      navigate("/login");
+    } catch (error) {
+      toast({ title: "ত্রুটি", description: "লগআউট করা যায়নি", variant: "destructive" });
+    }
+  };
+
   return (
     <main className="min-h-screen bg-navy text-white flex items-center justify-center px-4 py-12">
       <Card className="w-full max-w-md bg-card text-card-foreground">
-        <CardHeader>
-          <Link to="/" className="text-sm text-muted-foreground hover:text-foreground mb-2">← হোমে ফিরুন</Link>
+        <CardHeader className="relative">
+          <Link to="/" className="text-sm text-muted-foreground hover:text-foreground mb-2 inline-block">← হোমে ফিরুন</Link>
+          {isProfileCompletion && (
+            <button
+              onClick={handleLogout}
+              className="absolute top-6 right-6 text-sm text-red-500 hover:underline"
+            >
+              লগআউট করুন
+            </button>
+          )}
           <CardTitle className="text-2xl">
             অ্যাকাউন্ট <span className="text-gold">তৈরি করুন</span>
           </CardTitle>
-          <p className="text-sm text-muted-foreground">আপনার তথ্য দিন — শুধু একবারই দিতে হবে</p>
+          <p className="text-sm text-muted-foreground">
+            {isProfileCompletion 
+              ? "আপনার অসম্পূর্ণ প্রোফাইলটি পূরণ করুন"
+              : "আপনার তথ্য দিন — শুধু একবারই দিতে হবে"}
+          </p>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
@@ -167,7 +209,8 @@ const Signup = () => {
                   placeholder="your@email.com"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  required
+                  required={!isProfileCompletion}
+                  readOnly={isProfileCompletion}
                   autoComplete="email"
                   className="pl-10"
                 />
@@ -185,7 +228,8 @@ const Signup = () => {
                   placeholder="কমপক্ষে ৬ অক্ষর"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  required
+                  required={!isProfileCompletion}
+                  disabled={isProfileCompletion}
                   autoComplete="new-password"
                   className="pl-10 pr-10"
                   minLength={6}
@@ -209,10 +253,12 @@ const Signup = () => {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            অ্যাকাউন্ট আছে?{" "}
-            <Link to="/login" className="text-primary font-medium hover:underline">লগইন করুন</Link>
-          </p>
+          {!isProfileCompletion && (
+            <p className="mt-6 text-center text-sm text-muted-foreground">
+              অ্যাকাউন্ট আছে?{" "}
+              <Link to="/login" className="text-primary font-medium hover:underline">লগইন করুন</Link>
+            </p>
+          )}
         </CardContent>
       </Card>
     </main>

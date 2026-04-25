@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { complaintsApi } from "@/lib/api";
+import { complaintsApi, getApiOrigin } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -53,8 +53,6 @@ const FILTERS = [
   { value: "resolved", label: "সমাধান হয়েছে" },
 ];
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:4000';
-
 const Complaints = () => {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
@@ -81,7 +79,7 @@ const Complaints = () => {
           phone: c.phone,
           category: c.category,
           description: c.description,
-          image_url: c.imageUrl ? `${API_BASE}${c.imageUrl}` : null,
+          image_url: c.imageUrl ? `${getApiOrigin()}${c.imageUrl}` : null,
           status: c.status,
           created_at: c.createdAt,
           area_name: c.areaName,

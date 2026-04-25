@@ -105,7 +105,7 @@ router.post('/email/verify-otp', async (req, res) => {
 // Register or get profile after Firebase login
 router.get('/me', requireAuth, async (req: AuthRequest, res) => {
   try {
-    const { uid, phone } = req.user!;
+    const { uid, phone, email } = req.user!;
     
     let user = await prisma.user.findUnique({
       where: { firebaseUid: uid },
@@ -128,8 +128,21 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
       }
     }
     
-    // NOTE: If logging in via email, `phone` in req.user might be empty
-    // so we need to rely on `uid`.
+    // Email লগইন users may not have a phone number in the token.
+    if (!user && email) {
+      user = await prisma.user.findUnique({
+        where: { email },
+        include: { ispSettings: true }
+      });
+
+      if (user) {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { firebaseUid: uid },
+          include: { ispSettings: true }
+        });
+      }
+    }
 
     res.json(user);
   } catch (error) {

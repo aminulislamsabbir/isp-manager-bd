@@ -2,6 +2,60 @@
 
 Replace Supabase (Auth + DB + Realtime) with **Firebase Phone OTP** + **PostgreSQL/Prisma** + **Node.js Express** backend.
 
+---
+
+## Hotfix Plan - Redirect Authenticated Users to Dashboard
+
+### Problem Statement
+
+- Current behavior: after login, if a user enters the site via `/`, the app shows the public home page.
+- Expected behavior: authenticated users should not stay on the landing page.
+- Desired redirect rules:
+  - Authenticated user with profile -> `/dashboard`
+  - Authenticated user without profile -> `/signup`
+  - Unauthenticated user -> `/`
+
+### Root Cause
+
+- [src/App.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/App.tsx) routes `/` directly to [src/pages/Index.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Index.tsx).
+- [src/pages/Index.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Index.tsx) is currently a fully public landing page and does not check auth state.
+- [src/pages/Login.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Login.tsx) and [src/pages/Signup.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Signup.tsx) already contain redirect logic, so the missing behavior is isolated to the root page flow.
+
+### Implementation Steps
+
+1. Update [src/pages/Index.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Index.tsx)
+   - Import `useAuth` and `useNavigate`.
+   - Wait until auth loading finishes.
+   - Redirect authenticated users with profile to `/dashboard`.
+   - Redirect authenticated users without profile to `/signup`.
+2. Prevent landing-page flash during auth bootstrap
+   - Return `null` or show a lightweight loading state while auth status is resolving.
+   - Only render the marketing home page for unauthenticated users.
+3. Sanity-check related auth pages
+   - Confirm [src/pages/Login.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Login.tsx) still redirects authenticated users correctly.
+   - Confirm [src/pages/Signup.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Signup.tsx) still sends users with profiles to `/dashboard`.
+   - Confirm [src/pages/Dashboard.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Dashboard.tsx) still redirects unauthenticated users to `/login`.
+
+### Files Involved
+
+- [src/pages/Index.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Index.tsx) - main hotfix
+- [src/hooks/useAuth.ts](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/hooks/useAuth.ts) - existing loading/profile signals used by the fix
+- [src/pages/Login.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Login.tsx) - regression check
+- [src/pages/Signup.tsx](file:///c:/Users/aminu/Desktop/isp-manager-bd/src/pages/Signup.tsx) - regression check
+
+### Verification Checklist
+
+1. Logged-out visitor opens `/` -> landing page stays visible.
+2. Logged-in user with profile opens `/` -> redirected to `/dashboard`.
+3. Logged-in user without profile opens `/` -> redirected to `/signup`.
+4. Logged-in user opens `/login` -> redirected away from login page.
+5. Refresh on `/dashboard` -> user remains on dashboard if session is valid.
+
+### Risk Notes
+
+- Avoid redirecting before `useAuth()` finishes loading, otherwise users may briefly see the wrong page.
+- Avoid redirect loops between `/`, `/login`, `/signup`, and `/dashboard` by keeping each page's auth rule consistent.
+
 ## Current Architecture (Before)
 
 ```mermaid

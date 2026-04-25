@@ -5,6 +5,7 @@ export interface AuthRequest extends Request {
   user?: {
     uid: string;
     phone: string;
+    email: string;
     role: 'admin' | 'user';
   };
 }
@@ -27,6 +28,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
     req.user = {
       uid: decodedToken.uid,
       phone: decodedToken.phone_number || '',
+      email: decodedToken.email || '',
       role: isSuperAdmin ? 'admin' : 'user',
     };
     

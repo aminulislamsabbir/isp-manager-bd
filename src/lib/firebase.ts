@@ -6,7 +6,8 @@ import {
   ConfirmationResult,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  signOut
 } from 'firebase/auth';
 
 const firebaseConfig = {
@@ -80,6 +81,10 @@ export async function emailSignIn(email: string, password: string) {
 
 export async function resetPassword(email: string) {
   await sendPasswordResetEmail(auth, email);
+}
+
+export async function logOut() {
+  await signOut(auth);
 }
 
 export default app;

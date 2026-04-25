@@ -29,7 +29,8 @@ export const useAuth = () => {
         // Try to load profile from backend
         setProfileLoading(true);
         try {
-          const data = await authApi.me();
+          const token = await user.getIdToken();
+          const data = await authApi.me(token);
           setProfile(data);
         } catch (err) {
           // Profile not found — user needs to register
@@ -55,7 +56,8 @@ export const useAuth = () => {
 
   const refreshProfile = async () => {
     try {
-      const data = await authApi.me();
+      const token = firebaseUser ? await firebaseUser.getIdToken() : null;
+      const data = await authApi.me(token);
       setProfile(data);
     } catch {
       setProfile(null);

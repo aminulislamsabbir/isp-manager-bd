@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import Navbar from "@/components/landing/Navbar";
 import Hero from "@/components/landing/Hero";
 import TrustBar from "@/components/landing/TrustBar";
@@ -9,9 +11,23 @@ import Pricing from "@/components/landing/Pricing";
 import FinalCTA from "@/components/landing/FinalCTA";
 import Footer from "@/components/landing/Footer";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
+import { useAuth } from "@/hooks/useAuth";
 
 const Index = () => {
+  const navigate = useNavigate();
+  const { user, hasProfile, loading: authLoading } = useAuth();
+
   useScrollReveal();
+
+  useEffect(() => {
+    if (authLoading || !user) return;
+
+    navigate(hasProfile ? "/dashboard" : "/signup", { replace: true });
+  }, [authLoading, user, hasProfile, navigate]);
+
+  if (authLoading || user) {
+    return null;
+  }
 
   return (
     <main className="min-h-screen bg-background">

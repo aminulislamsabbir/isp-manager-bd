@@ -1,29 +1,123 @@
 import { getIdToken } from './firebase';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api';
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
-async function fetchWithAuth(url: string, options: RequestInit = {}) {
-  const token = await getIdToken();
+class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+function normalizeUrl(url: string) {
+  return url.replace(/\/$/, '');
+}
+
+function buildApiBaseCandidates() {
+  const envUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+  const candidates: string[] = [];
+
+  const addCandidate = (url?: string) => {
+    if (!url) return;
+    const normalized = normalizeUrl(url);
+    if (!candidates.includes(normalized)) {
+      candidates.push(normalized);
+    }
+  };
+
+  if (typeof window === 'undefined') {
+    addCandidate(envUrl || 'http://localhost:4000/api');
+    return candidates;
+  }
+
+  const browserHost = window.location.hostname;
+  const browserIsLocal = LOCAL_HOSTS.has(browserHost);
+  const browserDefaultUrl = `${window.location.protocol}//${browserHost}:4000/api`;
+
+  if (envUrl) {
+    addCandidate(envUrl);
+
+    try {
+      const parsedUrl = new URL(envUrl);
+      const envIsLocal = LOCAL_HOSTS.has(parsedUrl.hostname);
+
+      if (envIsLocal && !browserIsLocal) {
+        parsedUrl.hostname = browserHost;
+        addCandidate(parsedUrl.toString());
+      }
+    } catch {
+      // Ignore malformed env URLs and fall back to defaults below.
+    }
+  } else {
+    addCandidate(browserIsLocal ? 'http://localhost:4000/api' : browserDefaultUrl);
+  }
+
+  if (!browserIsLocal) {
+    addCandidate(browserDefaultUrl);
+  }
+
+  addCandidate('http://localhost:4000/api');
+
+  return candidates;
+}
+
+const API_BASE_URL_CANDIDATES = buildApiBaseCandidates();
+let activeApiBaseUrl = API_BASE_URL_CANDIDATES[0] || 'http://localhost:4000/api';
+
+export function getApiBaseUrl() {
+  return activeApiBaseUrl;
+}
+
+export function getApiOrigin() {
+  return activeApiBaseUrl.replace(/\/api$/, '');
+}
+
+async function parseError(response: Response, fallbackMessage: string) {
+  const error = await response.json().catch(() => ({ error: fallbackMessage }));
+  return error.error || fallbackMessage;
+}
+
+async function fetchWithAuth(url: string, options: RequestInit = {}, tokenOverride?: string | null) {
+  const token = tokenOverride ?? await getIdToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> || {}),
   };
 
   if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+    headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${url}`, {
-    ...options,
-    headers,
-  });
+  let lastError: unknown;
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: 'Request failed' }));
-    throw new Error(error.error || 'Request failed');
+  for (const baseUrl of API_BASE_URL_CANDIDATES) {
+    try {
+      const response = await fetch(`${baseUrl}${url}`, {
+        ...options,
+        headers,
+      });
+
+      activeApiBaseUrl = baseUrl;
+
+      if (!response.ok) {
+        const message = await parseError(response, 'Request failed');
+        throw new ApiError(message, response.status);
+      }
+
+      return response.json();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+
+      lastError = error;
+    }
   }
 
-  return response.json();
+  throw lastError instanceof Error ? lastError : new Error('Request failed');
 }
 
 async function fetchMultipart(url: string, formData: FormData) {
@@ -31,47 +125,53 @@ async function fetchMultipart(url: string, formData: FormData) {
   const headers: Record<string, string> = {};
 
   if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+    headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${url}`, {
-    method: 'POST',
-    headers,
-    body: formData,
-  });
+  let lastError: unknown;
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: 'Upload failed' }));
-    throw new Error(error.error || 'Upload failed');
+  for (const baseUrl of API_BASE_URL_CANDIDATES) {
+    try {
+      const response = await fetch(`${baseUrl}${url}`, {
+        method: 'POST',
+        headers,
+        body: formData,
+      });
+
+      activeApiBaseUrl = baseUrl;
+
+      if (!response.ok) {
+        const message = await parseError(response, 'Upload failed');
+        throw new ApiError(message, response.status);
+      }
+
+      return response.json();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+
+      lastError = error;
+    }
   }
 
-  return response.json();
+  throw lastError instanceof Error ? lastError : new Error('Upload failed');
 }
 
 // Auth API
 export const authApi = {
-  me: () => fetchWithAuth('/auth/me'),
-  register: (data: { fullName: string; ispName: string; phone?: string }) =>
-    fetchWithAuth('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
-  sendEmailOtp: (email: string) => 
-    fetch(`${API_BASE_URL}/auth/email/send-otp`, { 
-      method: 'POST', 
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }) 
-    }).then(async res => {
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'OTP পাঠানো যায়নি');
-      return data;
+  me: (token?: string | null) => fetchWithAuth('/auth/me', {}, token),
+  register: (data: { fullName: string; ispName: string; phone?: string }, token?: string | null) =>
+    fetchWithAuth('/auth/register', { method: 'POST', body: JSON.stringify(data) }, token),
+  sendEmailOtp: (email: string) =>
+    fetchWithAuth('/auth/email/send-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
     }),
-  verifyEmailOtp: (email: string, code: string) => 
-    fetch(`${API_BASE_URL}/auth/email/verify-otp`, { 
-      method: 'POST', 
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, code }) 
-    }).then(async res => {
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Verification failed');
-      return data;
+  verifyEmailOtp: (email: string, code: string) =>
+    fetchWithAuth('/auth/email/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
     }),
 };
 
@@ -111,3 +211,4 @@ export const adminApi = {
     return fetchWithAuth(`/admin/complaints${query}`);
   },
 };
+
